@@ -522,11 +522,20 @@ EndDeviceLorawanMac::GetNextTransmissionDelay(
     }
     NS_LOG_DEBUG("Current minimum duty-cycle wait time is " << waitTime.As(Time::S));
 
-    /// TODO: Check aggregated duty cycle imposed by server
+    // Check aggregated duty cycle imposed by server
+    waitTime = Max(waitTime, GetAggregatedDutyCycleWaitTime());
 
     // Check if we need to postpone more (overridden function!)
     waitTime = Max(waitTime, GetNextClassTransmissionDelay());
 
+    return waitTime;
+}
+
+Time
+EndDeviceLorawanMac::GetAggregatedDutyCycleWaitTime() const
+{
+    auto nextTxTime = m_lastTxStartTime + m_lastTxDuration / m_aggregatedDutyCycle;
+    auto waitTime = Max(nextTxTime - Now(), Time(0));
     return waitTime;
 }
 

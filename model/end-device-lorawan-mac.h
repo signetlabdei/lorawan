@@ -310,6 +310,9 @@ class EndDeviceLorawanMac : public LorawanMac
 
     double m_lastRxSnr; //!< Record latest reception SNR measurement to provide via DevStatusAns
 
+    Time m_lastTxStartTime; //!< Record of the last transmission start time
+    Time m_lastTxDuration;  //!< Record of the last transmission duration
+
   private:
     /**
      * Apply ADR backoff as in LoRaWAN specification, V1.0.4 (2020) on the provided input
@@ -366,6 +369,14 @@ class EndDeviceLorawanMac : public LorawanMac
      * @return The base minimum wait time.
      */
     Time GetNextTransmissionDelay(const std::vector<Ptr<LogicalLoraChannel>>& txChannelArray) const;
+
+    /**
+     * Compute the wait time imposed by the aggregated duty-cycle set by the network
+     * server via DutyCycleReq MAC command
+     *
+     * @return The wait Time before the next MAC send from the aggregated duty-cycle.
+     */
+    Time GetAggregatedDutyCycleWaitTime() const;
 
     /**
      * Find the minimum wait time before the next possible transmission based
