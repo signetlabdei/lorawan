@@ -168,6 +168,8 @@ void
 GatewayLoraPhy::TxFinished(Ptr<const Packet> packet)
 {
     m_isTransmitting = false;
+    // Call the trace source
+    m_stopSending(packet);
 }
 
 void
