@@ -125,6 +125,9 @@ EndDeviceStatus::GetCompleteReplyPacket()
     NS_LOG_DEBUG("Added MAC header" << m_reply.macHeader);
     NS_LOG_DEBUG("Added frame header" << m_reply.frameHeader);
 
+    // Simulate 4 Bytes of MIC
+    replyPacket->AddPaddingAtEnd(4);
+
     return replyPacket;
 }
 

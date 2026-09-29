@@ -2050,6 +2050,7 @@ MacCommandTest::RunMacCommand(Ts&&... args)
     pkt->AddHeader(fhdr);
     mhdr.SetFType(LorawanMacHeader::UNCONFIRMED_DATA_DOWN);
     pkt->AddHeader(mhdr);
+    pkt->AddPaddingAtEnd(4); // MIC
     // Trigger MAC layer reception
     DynamicCast<LorawanMac>(m_mac)->Receive(pkt);
     // Trigger MAC layer send
@@ -2515,6 +2516,7 @@ AdrBackoffTest::ScheduleRx1Downlink(Time after)
     pkt->AddHeader(fhdr);
     mhdr.SetFType(LorawanMacHeader::UNCONFIRMED_DATA_DOWN);
     pkt->AddHeader(mhdr);
+    pkt->AddPaddingAtEnd(4); // MIC
     // Force the next RX1 window channel frequency
     auto chVec = m_mac->GetLogicalLoraChannelHelper()->GetRawChannelArray();
     chVec.at(1)->DisableForUplink();
@@ -2621,7 +2623,7 @@ AdrBackoffTest::DoRun()
                                   "Unexpected ADRACKReq value in FHDR of uplink fCnt=" << fCnt);
         }
         // Receive downlink for the next packet RX window
-        ScheduleRx1Downlink(Minutes(20) + Seconds(2));
+        ScheduleRx1Downlink(Minutes(20) + Seconds(2.3));
         // Trigger reception windows with new uplink
         SendUplink(Minutes(20), fhdr);
         NS_TEST_EXPECT_MSG_EQ(fhdr.GetFCnt(),
@@ -2777,6 +2779,7 @@ RetransmissionTest::ScheduleRx1Downlink(Time after, bool ack)
     pkt->AddHeader(fhdr);
     mhdr.SetFType(LorawanMacHeader::UNCONFIRMED_DATA_DOWN);
     pkt->AddHeader(mhdr);
+    pkt->AddPaddingAtEnd(4); // MIC
     // Force the next RX1 window channel frequency
     auto chVec = m_mac->GetLogicalLoraChannelHelper()->GetRawChannelArray();
     chVec.at(1)->DisableForUplink();
@@ -3002,7 +3005,7 @@ RetransmissionTest::DoRun()
         uint8_t nbTrans = 3;
         m_mac->SetMaxNumberOfTransmissions(nbTrans);
         m_mac->SetFType(LorawanMacHeader::UNCONFIRMED_DATA_UP);
-        ScheduleRx1Downlink(MilliSeconds(45) + Seconds(1));
+        ScheduleRx1Downlink(MilliSeconds(50) + Seconds(1));
         LoraFrameHeader fhdr;
         SendUplink(fhdr);
         NS_TEST_EXPECT_MSG_EQ(fhdr.GetFCnt(), 0, "Unexpected FCnt value in uplink FHDR");
@@ -3029,7 +3032,7 @@ RetransmissionTest::DoRun()
         uint8_t nbTrans = 13;
         m_mac->SetMaxNumberOfTransmissions(nbTrans);
         m_mac->SetFType(LorawanMacHeader::UNCONFIRMED_DATA_UP);
-        ScheduleRx1Downlink(Seconds(27.665));
+        ScheduleRx1Downlink(Seconds(29.32));
         LoraFrameHeader fhdr;
         SendUplink(fhdr);
         NS_TEST_EXPECT_MSG_EQ(fhdr.GetFCnt(), 0, "Unexpected FCnt value in uplink FHDR");
@@ -3160,7 +3163,7 @@ RetransmissionTest::DoRun()
         uint8_t nbTrans = 10;
         m_mac->SetMaxNumberOfTransmissions(nbTrans);
         m_mac->SetFType(LorawanMacHeader::CONFIRMED_DATA_UP);
-        ScheduleRx1Downlink(Seconds(31.31));
+        ScheduleRx1Downlink(Seconds(34.1));
         LoraFrameHeader fhdr;
         SendUplink(fhdr);
         NS_TEST_EXPECT_MSG_EQ(fhdr.GetFCnt(), 0, "Unexpected FCnt value in uplink FHDR");
@@ -3193,7 +3196,7 @@ RetransmissionTest::DoRun()
         uint8_t nbTrans = 14;
         m_mac->SetMaxNumberOfTransmissions(nbTrans);
         m_mac->SetFType(LorawanMacHeader::CONFIRMED_DATA_UP);
-        ScheduleRx1Downlink(Seconds(41.28), true);
+        ScheduleRx1Downlink(Seconds(43.749), true);
         LoraFrameHeader fhdr;
         SendUplink(fhdr);
         NS_TEST_EXPECT_MSG_EQ(fhdr.GetFCnt(), 0, "Unexpected FCnt value in uplink FHDR");
