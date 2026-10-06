@@ -573,6 +573,8 @@ EndDeviceLorawanMac::DoSend(Ptr<Packet> packet)
         // Retransmissions must be scheduled by parent classes only if nbTxLeft > 0
         NS_ASSERT_MSG(m_txContext.nbTxLeft > 0, "No more retransmissions for this packet");
         NS_LOG_DEBUG("Retransmitting an old packet.");
+        // Remove any tag
+        packet->RemoveAllPacketTags();
         // Remove obsolete headers
         LorawanMacHeader macHdr;
         packet->RemoveHeader(macHdr);

@@ -1606,7 +1606,6 @@ PhyConnectivityTest::DoRun()
     ////////
 
     uint8_t buffer[10] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10};
-    Ptr<Packet> packet = Create<Packet>(buffer, 10);
 
     LoraTxParameters txParams;
     txParams.spreadingFactor = 12;
@@ -1648,7 +1647,7 @@ PhyConnectivityTest::DoRun()
     Simulator::Schedule(Seconds(2) + MilliSeconds(1),
                         &SimpleEndDeviceLoraPhy::Send,
                         edPhy3,
-                        packet,
+                        Create<Packet>(buffer, 10),
                         868'100'000,
                         IQPolarity::UP,
                         txParams,
@@ -1682,7 +1681,7 @@ PhyConnectivityTest::DoRun()
     Simulator::Schedule(Seconds(2) + MilliSeconds(1),
                         &SimpleEndDeviceLoraPhy::Send,
                         edPhy3,
-                        packet,
+                        Create<Packet>(buffer, 10),
                         868'100'000,
                         IQPolarity::UP,
                         txParams,
@@ -1719,7 +1718,7 @@ PhyConnectivityTest::DoRun()
     Simulator::Schedule(Seconds(2) + MilliSeconds(1),
                         &SimpleEndDeviceLoraPhy::Send,
                         edPhy2,
-                        packet,
+                        Create<Packet>(buffer, 10),
                         868'100'000,
                         IQPolarity::UP,
                         txParams,
@@ -1755,7 +1754,7 @@ PhyConnectivityTest::DoRun()
     Simulator::Schedule(Seconds(2) + MilliSeconds(1),
                         &SimpleEndDeviceLoraPhy::Send,
                         edPhy2,
-                        packet,
+                        Create<Packet>(buffer, 10),
                         868'100'000,
                         IQPolarity::UP,
                         txParams,
@@ -1788,7 +1787,7 @@ PhyConnectivityTest::DoRun()
     Simulator::Schedule(Seconds(2) + MilliSeconds(1),
                         &SimpleEndDeviceLoraPhy::Send,
                         edPhy1,
-                        packet,
+                        Create<Packet>(buffer, 10),
                         868'100'000,
                         IQPolarity::UP,
                         txParams,
@@ -1797,7 +1796,7 @@ PhyConnectivityTest::DoRun()
     Simulator::Schedule(Seconds(2) + MilliSeconds(1),
                         &SimpleEndDeviceLoraPhy::Send,
                         edPhy3,
-                        packet,
+                        Create<Packet>(buffer, 10),
                         868'100'000,
                         IQPolarity::UP,
                         txParams,
@@ -1828,7 +1827,7 @@ PhyConnectivityTest::DoRun()
     Simulator::Schedule(Seconds(2) + MilliSeconds(1),
                         &SimpleEndDeviceLoraPhy::Send,
                         edPhy2,
-                        packet,
+                        Create<Packet>(buffer, 10),
                         868'300'000,
                         IQPolarity::UP,
                         txParams,
@@ -1861,7 +1860,7 @@ PhyConnectivityTest::DoRun()
     Simulator::Schedule(Seconds(2) + MilliSeconds(1),
                         &SimpleEndDeviceLoraPhy::Send,
                         edPhy2,
-                        packet,
+                        Create<Packet>(buffer, 10),
                         868'100'000,
                         IQPolarity::UP,
                         txParams,
@@ -1882,6 +1881,8 @@ PhyConnectivityTest::DoRun()
     /////////////////////
 
     // The very same packet arrives at the other PHY
+
+    auto packet = Create<Packet>(buffer, 10);
 
     Simulator::Schedule(Seconds(2),
                         &EndDeviceLoraPhy::ReceiveSingle,
@@ -1930,7 +1931,7 @@ PhyConnectivityTest::DoRun()
     Simulator::Schedule(Seconds(2) + MilliSeconds(1),
                         &SimpleEndDeviceLoraPhy::Send,
                         edPhy2,
-                        packet,
+                        Create<Packet>(buffer, 10),
                         868'100'000,
                         IQPolarity::UP,
                         txParams,
