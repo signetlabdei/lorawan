@@ -239,6 +239,13 @@ class LoraRadioEnergyModel : public energy::DeviceEnergyModel
     void ChangeState(int newState) override;
 
     /**
+     * @param state the lora state
+     *
+     * @returns the time the radio can stay in that state based on the remaining energy.
+     */
+    Time GetMaximumTimeInState(EndDeviceLoraPhy::State state) const;
+
+    /**
      * Handles energy depletion.
      *
      * Implements energy::DeviceEnergyModel::HandleEnergyDepletion.

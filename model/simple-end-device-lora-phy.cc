@@ -9,6 +9,7 @@
 #include "simple-end-device-lora-phy.h"
 
 #include "lora-channel.h"
+#include "lora-radio-energy-model.h"
 #include "lora-tag.h"
 
 #include "ns3/log.h"
@@ -74,19 +75,44 @@ SimpleEndDeviceLoraPhy::Send(Ptr<Packet> packet,
     m_regs.frequencyHz = frequencyHz;
     m_regs.txPowerDbm = txPowerDbm;
 
-    // Tag the packet with information about Tx
-    LoraTag tag;
-    tag.SetFrequency(frequencyHz);
-    tag.SetSpreadingFactor(txParams.spreadingFactor);
-    packet->AddPacketTag(tag);
-
     // Switch to the TX state
     RequestTxMode();
-    // Call the trace source
-    m_startSending(packet, (m_device) ? m_device->GetNode()->GetId() : 0);
 
     // Compute the duration of the modulated transmission
     Time duration = GetTimeOnAir(packet->GetSize(), txParams);
+
+    // Evaluate possible CRC errors
+    bool crcError = false;
+    if (m_loraRadioEnergyModel)
+    {
+        // Check whether the packet can be fully sent with remaining energy
+        if (auto maxTxTime = m_loraRadioEnergyModel->GetMaximumTimeInState(State::TX);
+            duration > maxTxTime)
+        {
+            // Tag packet truncation
+            duration = maxTxTime;
+            crcError = true;
+        }
+    }
+
+    // Tag the packet with information about Tx and integrity
+    LoraTag tag;
+    tag.SetFrequency(frequencyHz);
+    tag.SetSpreadingFactor(txParams.spreadingFactor);
+    tag.SetTxCrcError(crcError);
+    packet->AddPacketTag(tag);
+
+    // Call the trace source
+    m_startSending(packet, (m_device) ? m_device->GetNode()->GetId() : 0);
+
+    if (crcError)
+    {
+        // Update packet with truncated copy for receivers
+        packet = packet->Copy();
+        auto lostBytes = packet->GetSize() - GetMaxPayloadLen(duration, txParams);
+        packet->RemoveAtEnd(lostBytes);
+    }
+
     // Propagate the transmission over the channel (schedule StartReceive for other nodes)
     m_channel->Send(this, packet, frequencyHz, iqPolarity, txParams, txPowerDbm, duration);
 
@@ -203,16 +229,25 @@ SimpleEndDeviceLoraPhy::EndReceive(Ptr<Packet> packet, Ptr<LoraInterferenceHelpe
     tag.SetReceivePower(event->GetRxPowerDbm());
     packet->AddPacketTag(tag);
 
-    // Evaluate whether there was destructive interference.
-    if (auto sf = m_interference.IsDestroyedByInterference(event); sf)
+    // Evaluate whether there was destructive interference or other CRC errors.
+    if (auto sf = m_interference.IsDestroyedByInterference(event); sf || tag.GetTxCrcError())
     {
-        NS_LOG_DEBUG("CRC error: Packet corrupted by interference from SF" << unsigned(sf));
-        // Update the packet's LoraTag with interference metadata
-        packet->RemovePacketTag(tag);
-        tag.SetDestroyedBy(sf);
-        packet->AddPacketTag(tag);
-        // Fire the trace source
-        m_interferedPacket(packet, (m_device) ? m_device->GetNode()->GetId() : 0);
+        if (sf)
+        {
+            NS_LOG_DEBUG("CRC error: Packet corrupted by interference from SF" << unsigned(sf));
+            // Update the packet's LoraTag with interference metadata
+            packet->RemovePacketTag(tag);
+            tag.SetDestroyedBy(sf);
+            packet->AddPacketTag(tag);
+            // Fire the trace source
+            m_interferedPacket(packet, (m_device) ? m_device->GetNode()->GetId() : 0);
+        }
+        else
+        {
+            NS_LOG_DEBUG("CRC error: Received incomplete packet");
+            // Fire the trace source
+            m_malformedPacket(packet, (m_device) ? m_device->GetNode()->GetId() : 0);
+        }
         // If there is one, perform the callback to inform the upper layer
         if (!m_rxFailedCallback.IsNull())
         {

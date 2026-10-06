@@ -20,6 +20,8 @@ namespace ns3
 namespace lorawan
 {
 
+class LoraRadioEnergyModel;
+
 /**
  * @ingroup lorawan
  *
@@ -275,6 +277,13 @@ class EndDeviceLoraPhy : public LoraPhy
      */
     void UnregisterListener(const std::shared_ptr<EndDeviceLoraPhyListener>& listener);
 
+    /**
+     * Sets the lora radio energy model.
+     *
+     * @param loraRadioEnergyModel the lora radio energy model
+     */
+    void SetLoraRadioEnergyModel(const Ptr<LoraRadioEnergyModel> loraRadioEnergyModel);
+
   protected:
     /**
      * Parameters affecting the internal PHY transmission / reception of a packet,
@@ -386,6 +395,8 @@ class EndDeviceLoraPhy : public LoraPhy
     TracedCallback<Ptr<const Packet>, uint32_t> m_wrongSf;
 
     EndDeviceLoraRegisters m_regs; //!< High level model of LoRa chip registers
+
+    Ptr<LoraRadioEnergyModel> m_loraRadioEnergyModel; //!< LoRa radio energy model
 
   private:
     /**

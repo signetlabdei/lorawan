@@ -307,6 +307,15 @@ LoraRadioEnergyModel::SetTxCurrentFromModel(double txPowerDbm)
     }
 }
 
+Time
+LoraRadioEnergyModel::GetMaximumTimeInState(EndDeviceLoraPhy::State state) const
+{
+    const auto remainingEnergy = m_source->GetRemainingEnergy();
+    const auto supplyVoltage = m_source->GetSupplyVoltage();
+    const auto current = GetStateA(state);
+    return Seconds(remainingEnergy / (current * supplyVoltage));
+}
+
 void
 LoraRadioEnergyModel::ChangeState(int newState)
 {

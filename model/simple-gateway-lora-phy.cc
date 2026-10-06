@@ -202,16 +202,25 @@ SimpleGatewayLoraPhy::EndReceive(Ptr<Packet> packet, Ptr<LoraInterferenceHelper:
     tag.SetReceivePower(event->GetRxPowerDbm());
     packet->AddPacketTag(tag);
 
-    // Evaluate whether there was destructive interference.
-    if (auto sf = m_interference.IsDestroyedByInterference(event); sf)
+    // Evaluate whether there was destructive interference or other CRC errors.
+    if (auto sf = m_interference.IsDestroyedByInterference(event); sf || tag.GetTxCrcError())
     {
-        NS_LOG_DEBUG("CRC error: Packet corrupted by interference from SF" << unsigned(sf));
-        // Update the packet's LoraTag with interference metadata
-        packet->RemovePacketTag(tag);
-        tag.SetDestroyedBy(sf);
-        packet->AddPacketTag(tag);
-        // Fire the trace source
-        m_interferedPacket(packet, (m_device) ? m_device->GetNode()->GetId() : 0);
+        if (sf)
+        {
+            NS_LOG_DEBUG("CRC error: Packet corrupted by interference from SF" << unsigned(sf));
+            // Update the packet's LoraTag with interference metadata
+            packet->RemovePacketTag(tag);
+            tag.SetDestroyedBy(sf);
+            packet->AddPacketTag(tag);
+            // Fire the trace source
+            m_interferedPacket(packet, (m_device) ? m_device->GetNode()->GetId() : 0);
+        }
+        else
+        {
+            NS_LOG_DEBUG("CRC error: Received incomplete packet");
+            // Fire the trace source
+            m_malformedPacket(packet, (m_device) ? m_device->GetNode()->GetId() : 0);
+        }
         // If there is one, perform the callback to inform the upper layer
         if (!m_rxFailedCallback.IsNull())
         {

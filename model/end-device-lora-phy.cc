@@ -8,6 +8,8 @@
 
 #include "end-device-lora-phy.h"
 
+#include "lora-radio-energy-model.h"
+
 #include "ns3/log.h"
 #include "ns3/simulator.h"
 
@@ -127,6 +129,12 @@ void
 EndDeviceLoraPhy::UnregisterListener(const std::shared_ptr<EndDeviceLoraPhyListener>& listener)
 {
     m_listeners.remove_if([&listener](auto&& weakPtr) { return weakPtr.lock() == listener; });
+}
+
+void
+EndDeviceLoraPhy::SetLoraRadioEnergyModel(const Ptr<LoraRadioEnergyModel> loraRadioEnergyModel)
+{
+    m_loraRadioEnergyModel = loraRadioEnergyModel;
 }
 
 // protected
