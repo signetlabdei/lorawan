@@ -24,95 +24,6 @@ NS_LOG_COMPONENT_DEFINE("LoraRadioEnergyModel");
 
 NS_OBJECT_ENSURE_REGISTERED(LoraRadioEnergyModel);
 
-LoraRadioEnergyModelPhyListener::LoraRadioEnergyModelPhyListener()
-{
-    NS_LOG_FUNCTION(this);
-    m_changeStateCallback.Nullify();
-    m_updateTxCurrentCallback.Nullify();
-}
-
-LoraRadioEnergyModelPhyListener::~LoraRadioEnergyModelPhyListener()
-{
-    NS_LOG_FUNCTION(this);
-}
-
-void
-LoraRadioEnergyModelPhyListener::SetChangeStateCallback(
-    energy::DeviceEnergyModel::ChangeStateCallback callback)
-{
-    NS_LOG_FUNCTION(this << &callback);
-    NS_ASSERT(!callback.IsNull());
-    m_changeStateCallback = callback;
-}
-
-void
-LoraRadioEnergyModelPhyListener::SetUpdateTxCurrentCallback(UpdateTxCurrentCallback callback)
-{
-    NS_LOG_FUNCTION(this << &callback);
-    NS_ASSERT(!callback.IsNull());
-    m_updateTxCurrentCallback = callback;
-}
-
-void
-LoraRadioEnergyModelPhyListener::NotifySleep()
-{
-    NS_LOG_FUNCTION(this);
-    if (m_changeStateCallback.IsNull())
-    {
-        NS_FATAL_ERROR("LoraRadioEnergyModelPhyListener:Change state callback not set!");
-    }
-    m_changeStateCallback(static_cast<int>(EndDeviceLoraPhy::State::SLEEP));
-}
-
-void
-LoraRadioEnergyModelPhyListener::NotifyStandby()
-{
-    NS_LOG_FUNCTION(this);
-    if (m_changeStateCallback.IsNull())
-    {
-        NS_FATAL_ERROR("LoraRadioEnergyModelPhyListener:Change state callback not set!");
-    }
-    m_changeStateCallback(static_cast<int>(EndDeviceLoraPhy::State::STANDBY));
-}
-
-void
-LoraRadioEnergyModelPhyListener::NotifyTx(double txPowerDbm)
-{
-    NS_LOG_FUNCTION(this << txPowerDbm);
-    if (m_updateTxCurrentCallback.IsNull())
-    {
-        NS_FATAL_ERROR("LoraRadioEnergyModelPhyListener:Update tx current callback not set!");
-    }
-    m_updateTxCurrentCallback(txPowerDbm);
-    if (m_changeStateCallback.IsNull())
-    {
-        NS_FATAL_ERROR("LoraRadioEnergyModelPhyListener:Change state callback not set!");
-    }
-    m_changeStateCallback(static_cast<int>(EndDeviceLoraPhy::State::TX));
-}
-
-void
-LoraRadioEnergyModelPhyListener::NotifyRxEnabled()
-{
-    NS_LOG_FUNCTION(this);
-    if (m_changeStateCallback.IsNull())
-    {
-        NS_FATAL_ERROR("LoraRadioEnergyModelPhyListener:Change state callback not set!");
-    }
-    m_changeStateCallback(static_cast<int>(EndDeviceLoraPhy::State::RX_ENABLED));
-}
-
-void
-LoraRadioEnergyModelPhyListener::NotifyRxActive()
-{
-    NS_LOG_FUNCTION(this);
-    if (m_changeStateCallback.IsNull())
-    {
-        NS_FATAL_ERROR("LoraRadioEnergyModelPhyListener:Change state callback not set!");
-    }
-    m_changeStateCallback(static_cast<int>(EndDeviceLoraPhy::State::RX_ACTIVE));
-}
-
 TypeId
 LoraRadioEnergyModel::GetTypeId()
 {
@@ -442,6 +353,97 @@ LoraRadioEnergyModel::SetLoraRadioState(const EndDeviceLoraPhy::State state)
     m_currentState = state;
     NS_LOG_DEBUG("LoraRadioEnergyModel: Switching to state: " << state
                                                               << " at time = " << Simulator::Now());
+}
+
+// -------------------------------------------------------------------------- //
+
+LoraRadioEnergyModelPhyListener::LoraRadioEnergyModelPhyListener()
+{
+    NS_LOG_FUNCTION(this);
+    m_changeStateCallback.Nullify();
+    m_updateTxCurrentCallback.Nullify();
+}
+
+LoraRadioEnergyModelPhyListener::~LoraRadioEnergyModelPhyListener()
+{
+    NS_LOG_FUNCTION(this);
+}
+
+void
+LoraRadioEnergyModelPhyListener::SetChangeStateCallback(
+    energy::DeviceEnergyModel::ChangeStateCallback callback)
+{
+    NS_LOG_FUNCTION(this << &callback);
+    NS_ASSERT(!callback.IsNull());
+    m_changeStateCallback = callback;
+}
+
+void
+LoraRadioEnergyModelPhyListener::SetUpdateTxCurrentCallback(UpdateTxCurrentCallback callback)
+{
+    NS_LOG_FUNCTION(this << &callback);
+    NS_ASSERT(!callback.IsNull());
+    m_updateTxCurrentCallback = callback;
+}
+
+void
+LoraRadioEnergyModelPhyListener::NotifySleep()
+{
+    NS_LOG_FUNCTION(this);
+    if (m_changeStateCallback.IsNull())
+    {
+        NS_FATAL_ERROR("LoraRadioEnergyModelPhyListener:Change state callback not set!");
+    }
+    m_changeStateCallback(static_cast<int>(EndDeviceLoraPhy::State::SLEEP));
+}
+
+void
+LoraRadioEnergyModelPhyListener::NotifyStandby()
+{
+    NS_LOG_FUNCTION(this);
+    if (m_changeStateCallback.IsNull())
+    {
+        NS_FATAL_ERROR("LoraRadioEnergyModelPhyListener:Change state callback not set!");
+    }
+    m_changeStateCallback(static_cast<int>(EndDeviceLoraPhy::State::STANDBY));
+}
+
+void
+LoraRadioEnergyModelPhyListener::NotifyTx(double txPowerDbm)
+{
+    NS_LOG_FUNCTION(this << txPowerDbm);
+    if (m_updateTxCurrentCallback.IsNull())
+    {
+        NS_FATAL_ERROR("LoraRadioEnergyModelPhyListener:Update tx current callback not set!");
+    }
+    m_updateTxCurrentCallback(txPowerDbm);
+    if (m_changeStateCallback.IsNull())
+    {
+        NS_FATAL_ERROR("LoraRadioEnergyModelPhyListener:Change state callback not set!");
+    }
+    m_changeStateCallback(static_cast<int>(EndDeviceLoraPhy::State::TX));
+}
+
+void
+LoraRadioEnergyModelPhyListener::NotifyRxEnabled()
+{
+    NS_LOG_FUNCTION(this);
+    if (m_changeStateCallback.IsNull())
+    {
+        NS_FATAL_ERROR("LoraRadioEnergyModelPhyListener:Change state callback not set!");
+    }
+    m_changeStateCallback(static_cast<int>(EndDeviceLoraPhy::State::RX_ENABLED));
+}
+
+void
+LoraRadioEnergyModelPhyListener::NotifyRxActive()
+{
+    NS_LOG_FUNCTION(this);
+    if (m_changeStateCallback.IsNull())
+    {
+        NS_FATAL_ERROR("LoraRadioEnergyModelPhyListener:Change state callback not set!");
+    }
+    m_changeStateCallback(static_cast<int>(EndDeviceLoraPhy::State::RX_ACTIVE));
 }
 
 } // namespace lorawan
