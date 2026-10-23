@@ -167,7 +167,7 @@ ClassAEndDeviceLorawanMac::TxFinished(Ptr<const Packet> packet)
     NS_ASSERT_MSG(phyState == EndDeviceLoraPhy::State::STANDBY,
                   "Unexpected PHY state on TX conclusion: phyState=" << phyState);
     // Switch the PHY to sleep
-    DynamicCast<EndDeviceLoraPhy>(m_phy)->Sleep();
+    DynamicCast<EndDeviceLoraPhy>(m_phy)->SetSleepMode();
 
     // Schedule the opening of the first receive window
     Simulator::Schedule(m_receiveDelay1, &ClassAEndDeviceLorawanMac::OpenFirstReceiveWindow, this);
@@ -211,7 +211,7 @@ ClassAEndDeviceLorawanMac::CloseFirstReceiveWindow()
     auto phyState = DynamicCast<EndDeviceLoraPhy>(m_phy)->GetState();
     NS_ASSERT_MSG(phyState == EndDeviceLoraPhy::State::STANDBY,
                   "Unexpected PHY state on RX1 closure: phyState=" << phyState);
-    DynamicCast<EndDeviceLoraPhy>(m_phy)->Sleep();
+    DynamicCast<EndDeviceLoraPhy>(m_phy)->SetSleepMode();
 }
 
 void
@@ -253,7 +253,7 @@ ClassAEndDeviceLorawanMac::CloseSecondReceiveWindow()
     auto phyState = DynamicCast<EndDeviceLoraPhy>(m_phy)->GetState();
     NS_ASSERT_MSG(phyState == EndDeviceLoraPhy::State::STANDBY,
                   "Unexpected PHY state on RX2 closure: phyState=" << phyState);
-    DynamicCast<EndDeviceLoraPhy>(m_phy)->Sleep();
+    DynamicCast<EndDeviceLoraPhy>(m_phy)->SetSleepMode();
 
     // We are here if no reception happened
     ManageRetransmissions(NONE);
@@ -361,7 +361,7 @@ ClassAEndDeviceLorawanMac::Receive(Ptr<const Packet> packet)
     }
 
     // Set PHY to sleep
-    DynamicCast<EndDeviceLoraPhy>(m_phy)->Sleep();
+    DynamicCast<EndDeviceLoraPhy>(m_phy)->SetSleepMode();
 
     NS_LOG_INFO("The message is for us!");
     // If it exists, cancel the second receive window event
@@ -404,7 +404,7 @@ ClassAEndDeviceLorawanMac::FailedReception(Ptr<const Packet> packet)
     NS_ASSERT_MSG(phyState == EndDeviceLoraPhy::State::STANDBY,
                   "Unexpected PHY state on RX end: phyState=" << phyState);
     // Switch to sleep after a failed reception
-    DynamicCast<EndDeviceLoraPhy>(m_phy)->Sleep();
+    DynamicCast<EndDeviceLoraPhy>(m_phy)->SetSleepMode();
 
     // Nothing valid was received; if we are past the 2nd RX window, we can reschedule
     if (m_secondReceiveWindow.IsExpired())

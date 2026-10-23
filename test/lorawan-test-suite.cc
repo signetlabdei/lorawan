@@ -1667,7 +1667,7 @@ PhyConnectivityTest::DoRun()
 
     // Sleeping PHYs do not receive the packet
 
-    edPhy1->Sleep();
+    edPhy1->SetSleepMode();
 
     Simulator::Schedule(Seconds(2),
                         &EndDeviceLoraPhy::ReceiveSingle,

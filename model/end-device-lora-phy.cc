@@ -106,7 +106,7 @@ EndDeviceLoraPhy::GetState()
 }
 
 void
-EndDeviceLoraPhy::Sleep()
+EndDeviceLoraPhy::SetSleepMode()
 {
     NS_LOG_FUNCTION(this);
     // Enter SLEEP mode

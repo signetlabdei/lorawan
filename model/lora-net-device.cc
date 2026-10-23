@@ -132,7 +132,7 @@ LoraNetDevice::DoInitialize()
     // Init phy of end devices in SLEEP state
     if (auto phy = DynamicCast<EndDeviceLoraPhy>(m_phy); phy)
     {
-        phy->Sleep();
+        phy->SetSleepMode();
     }
     NetDevice::DoInitialize();
 }
