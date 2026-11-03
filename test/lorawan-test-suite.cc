@@ -195,33 +195,33 @@ InterferenceTest::DoRun()
  * It tests LoraDeviceAddress comparison operators overrides and generation of new addresses with
  * LoraDeviceAddressGenerator
  */
-class AddressTest : public TestCase
+class LorawanAddressTest : public TestCase
 {
   public:
-    AddressTest();           //!< Default constructor
-    ~AddressTest() override; //!< Destructor
+    LorawanAddressTest();           //!< Default constructor
+    ~LorawanAddressTest() override; //!< Destructor
 
   private:
     void DoRun() override;
 };
 
 // Add some help text to this case to describe what it is intended to test
-AddressTest::AddressTest()
+LorawanAddressTest::LorawanAddressTest()
     : TestCase("Verify that LoraDeviceAddress works as expected")
 {
 }
 
 // Reminder that the test case should clean up after itself
-AddressTest::~AddressTest()
+LorawanAddressTest::~LorawanAddressTest()
 {
 }
 
 // This method is the pure virtual method from class TestCase that every
 // TestCase must implement
 void
-AddressTest::DoRun()
+LorawanAddressTest::DoRun()
 {
-    NS_LOG_DEBUG("AddressTest");
+    NS_LOG_DEBUG("LorawanAddressTest");
 
     //////////////////////////////////////
     // Test the LoraDeviceAddress class //
@@ -3250,7 +3250,7 @@ LorawanTestSuite::LorawanTestSuite()
     // LogComponentEnableAll(LOG_PREFIX_TIME);
 
     AddTestCase(new InterferenceTest, Duration::QUICK);
-    AddTestCase(new AddressTest, Duration::QUICK);
+    AddTestCase(new LorawanAddressTest, Duration::QUICK);
     AddTestCase(new HeaderTest, Duration::QUICK);
     AddTestCase(new ReceivePathTest, Duration::QUICK);
     AddTestCase(new LogicalLoraChannelTest, Duration::QUICK);
