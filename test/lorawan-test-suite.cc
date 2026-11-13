@@ -2855,7 +2855,6 @@ RetransmissionTest::Reset()
     phy->TraceConnectWithoutContext("ReceivedPacket",
                                     MakeCallback(&RetransmissionTest::PhyReceivedPacket, this));
     m_mac->SetPhy(phy);
-    m_mac->Initialize();
 }
 
 void
@@ -2870,19 +2869,19 @@ RetransmissionTest::DoRun()
         LoraFrameHeader fhdr;
         SendUplink(fhdr);
         NS_TEST_EXPECT_MSG_EQ(fhdr.GetFCnt(), 0, "Unexpected FCnt value in uplink FHDR");
-        NS_TEST_ASSERT_MSG_EQ(m_mac->GetUplinkFrameCounter(),
+        NS_TEST_EXPECT_MSG_EQ(m_mac->GetUplinkFrameCounter(),
                               1,
                               "Unexpected MAC frame counter value");
-        NS_TEST_ASSERT_MSG_EQ(m_phyStartSendingCalls,
+        NS_TEST_EXPECT_MSG_EQ(m_phyStartSendingCalls,
                               1,
                               "Unexpected number of PHY layer StartSending calls");
-        NS_TEST_ASSERT_MSG_EQ(m_phyReceivedPacketCalls,
+        NS_TEST_EXPECT_MSG_EQ(m_phyReceivedPacketCalls,
                               0,
                               "Unexpected number of PHY layer ReceivedPacket calls");
-        NS_TEST_ASSERT_MSG_EQ(m_macSentNewPacketCalls,
+        NS_TEST_EXPECT_MSG_EQ(m_macSentNewPacketCalls,
                               1,
                               "Unexpected number of MAC layer SendNewPacket calls");
-        NS_TEST_ASSERT_MSG_EQ(m_macConfirmedTxOutcome,
+        NS_TEST_EXPECT_MSG_EQ(m_macConfirmedTxOutcome,
                               0,
                               "Unexpected number of MAC layer ConfirmedTransmissionOutcome calls");
     }
@@ -2896,19 +2895,19 @@ RetransmissionTest::DoRun()
         LoraFrameHeader fhdr;
         SendUplink(fhdr);
         NS_TEST_EXPECT_MSG_EQ(fhdr.GetFCnt(), 0, "Unexpected FCnt value in uplink FHDR");
-        NS_TEST_ASSERT_MSG_EQ(m_mac->GetUplinkFrameCounter(),
+        NS_TEST_EXPECT_MSG_EQ(m_mac->GetUplinkFrameCounter(),
                               1,
                               "Unexpected FCnt value in MAC layer");
-        NS_TEST_ASSERT_MSG_EQ(m_phyStartSendingCalls,
+        NS_TEST_EXPECT_MSG_EQ(m_phyStartSendingCalls,
                               nbTrans,
                               "Unexpected number of PHY layer StartSending calls");
-        NS_TEST_ASSERT_MSG_EQ(m_phyReceivedPacketCalls,
+        NS_TEST_EXPECT_MSG_EQ(m_phyReceivedPacketCalls,
                               0,
                               "Unexpected number of PHY layer ReceivedPacket calls");
-        NS_TEST_ASSERT_MSG_EQ(m_macSentNewPacketCalls,
+        NS_TEST_EXPECT_MSG_EQ(m_macSentNewPacketCalls,
                               1,
                               "Unexpected number of MAC layer SendNewPacket calls");
-        NS_TEST_ASSERT_MSG_EQ(m_macConfirmedTxOutcome,
+        NS_TEST_EXPECT_MSG_EQ(m_macConfirmedTxOutcome,
                               0,
                               "Unexpected number of MAC layer ConfirmedTransmissionOutcome calls");
     }
@@ -2922,19 +2921,19 @@ RetransmissionTest::DoRun()
         LoraFrameHeader fhdr;
         SendUplink(fhdr);
         NS_TEST_EXPECT_MSG_EQ(fhdr.GetFCnt(), 0, "Unexpected FCnt value in uplink FHDR");
-        NS_TEST_ASSERT_MSG_EQ(m_mac->GetUplinkFrameCounter(),
+        NS_TEST_EXPECT_MSG_EQ(m_mac->GetUplinkFrameCounter(),
                               1,
                               "Unexpected MAC frame counter value");
-        NS_TEST_ASSERT_MSG_EQ(m_phyStartSendingCalls,
+        NS_TEST_EXPECT_MSG_EQ(m_phyStartSendingCalls,
                               nbTrans,
                               "Unexpected number of physical layer transmissions");
-        NS_TEST_ASSERT_MSG_EQ(m_phyReceivedPacketCalls,
+        NS_TEST_EXPECT_MSG_EQ(m_phyReceivedPacketCalls,
                               0,
                               "Unexpected number of PHY layer ReceivedPacket calls");
-        NS_TEST_ASSERT_MSG_EQ(m_macSentNewPacketCalls,
+        NS_TEST_EXPECT_MSG_EQ(m_macSentNewPacketCalls,
                               1,
                               "Unexpected number of MAC layer SendNewPacket calls");
-        NS_TEST_ASSERT_MSG_EQ(m_macConfirmedTxOutcome,
+        NS_TEST_EXPECT_MSG_EQ(m_macConfirmedTxOutcome,
                               0,
                               "Unexpected number of MAC layer ConfirmedTransmissionOutcome calls");
     }
@@ -2952,19 +2951,19 @@ RetransmissionTest::DoRun()
         LoraFrameHeader fhdr;
         SendUplink(fhdr);
         NS_TEST_EXPECT_MSG_EQ(fhdr.GetFCnt(), 0, "Unexpected FCnt value in uplink FHDR");
-        NS_TEST_ASSERT_MSG_EQ(m_mac->GetUplinkFrameCounter(),
+        NS_TEST_EXPECT_MSG_EQ(m_mac->GetUplinkFrameCounter(),
                               2,
                               "Unexpected FCnt value in MAC layer");
-        NS_TEST_ASSERT_MSG_EQ(m_phyStartSendingCalls,
+        NS_TEST_EXPECT_MSG_EQ(m_phyStartSendingCalls,
                               1 + nbTrans,
                               "Unexpected number of PHY layer StartSending calls");
-        NS_TEST_ASSERT_MSG_EQ(m_phyReceivedPacketCalls,
+        NS_TEST_EXPECT_MSG_EQ(m_phyReceivedPacketCalls,
                               0,
                               "Unexpected number of PHY layer ReceivedPacket calls");
-        NS_TEST_ASSERT_MSG_EQ(m_macSentNewPacketCalls,
+        NS_TEST_EXPECT_MSG_EQ(m_macSentNewPacketCalls,
                               2,
                               "Unexpected number of MAC layer SendNewPacket calls");
-        NS_TEST_ASSERT_MSG_EQ(m_macConfirmedTxOutcome,
+        NS_TEST_EXPECT_MSG_EQ(m_macConfirmedTxOutcome,
                               0,
                               "Unexpected number of MAC layer ConfirmedTransmissionOutcome calls");
     }
@@ -2979,19 +2978,19 @@ RetransmissionTest::DoRun()
         LoraFrameHeader fhdr;
         SendUplink(fhdr);
         NS_TEST_EXPECT_MSG_EQ(fhdr.GetFCnt(), 0, "Unexpected FCnt value in uplink FHDR");
-        NS_TEST_ASSERT_MSG_EQ(m_mac->GetUplinkFrameCounter(),
+        NS_TEST_EXPECT_MSG_EQ(m_mac->GetUplinkFrameCounter(),
                               2,
                               "Unexpected FCnt value in MAC layer");
-        NS_TEST_ASSERT_MSG_EQ(m_phyStartSendingCalls,
+        NS_TEST_EXPECT_MSG_EQ(m_phyStartSendingCalls,
                               2 + nbTrans,
                               "Unexpected number of PHY layer StartSending calls");
-        NS_TEST_ASSERT_MSG_EQ(m_phyReceivedPacketCalls,
+        NS_TEST_EXPECT_MSG_EQ(m_phyReceivedPacketCalls,
                               0,
                               "Unexpected number of PHY layer ReceivedPacket calls");
-        NS_TEST_ASSERT_MSG_EQ(m_macSentNewPacketCalls,
+        NS_TEST_EXPECT_MSG_EQ(m_macSentNewPacketCalls,
                               2,
                               "Unexpected number of MAC layer SendNewPacket calls");
-        NS_TEST_ASSERT_MSG_EQ(m_macConfirmedTxOutcome,
+        NS_TEST_EXPECT_MSG_EQ(m_macConfirmedTxOutcome,
                               0,
                               "Unexpected number of MAC layer ConfirmedTransmissionOutcome calls");
     }
@@ -3006,19 +3005,19 @@ RetransmissionTest::DoRun()
         LoraFrameHeader fhdr;
         SendUplink(fhdr);
         NS_TEST_EXPECT_MSG_EQ(fhdr.GetFCnt(), 0, "Unexpected FCnt value in uplink FHDR");
-        NS_TEST_ASSERT_MSG_EQ(m_mac->GetUplinkFrameCounter(),
+        NS_TEST_EXPECT_MSG_EQ(m_mac->GetUplinkFrameCounter(),
                               1,
                               "Unexpected FCnt value in MAC layer");
-        NS_TEST_ASSERT_MSG_EQ(m_phyStartSendingCalls,
+        NS_TEST_EXPECT_MSG_EQ(m_phyStartSendingCalls,
                               1,
                               "Unexpected number of PHY layer StartSending calls");
-        NS_TEST_ASSERT_MSG_EQ(m_phyReceivedPacketCalls,
+        NS_TEST_EXPECT_MSG_EQ(m_phyReceivedPacketCalls,
                               1,
                               "Unexpected number of PHY layer ReceivedPacket calls");
-        NS_TEST_ASSERT_MSG_EQ(m_macSentNewPacketCalls,
+        NS_TEST_EXPECT_MSG_EQ(m_macSentNewPacketCalls,
                               1,
                               "Unexpected number of MAC layer SendNewPacket calls");
-        NS_TEST_ASSERT_MSG_EQ(m_macConfirmedTxOutcome,
+        NS_TEST_EXPECT_MSG_EQ(m_macConfirmedTxOutcome,
                               0,
                               "Unexpected number of MAC layer ConfirmedTransmissionOutcome calls");
     }
@@ -3033,19 +3032,19 @@ RetransmissionTest::DoRun()
         LoraFrameHeader fhdr;
         SendUplink(fhdr);
         NS_TEST_EXPECT_MSG_EQ(fhdr.GetFCnt(), 0, "Unexpected FCnt value in uplink FHDR");
-        NS_TEST_ASSERT_MSG_EQ(m_mac->GetUplinkFrameCounter(),
+        NS_TEST_EXPECT_MSG_EQ(m_mac->GetUplinkFrameCounter(),
                               1,
                               "Unexpected FCnt value in MAC layer");
-        NS_TEST_ASSERT_MSG_EQ(m_phyStartSendingCalls,
+        NS_TEST_EXPECT_MSG_EQ(m_phyStartSendingCalls,
                               7,
                               "Unexpected number of PHY layer StartSending calls");
-        NS_TEST_ASSERT_MSG_EQ(m_phyReceivedPacketCalls,
+        NS_TEST_EXPECT_MSG_EQ(m_phyReceivedPacketCalls,
                               1,
                               "Unexpected number of PHY layer ReceivedPacket calls");
-        NS_TEST_ASSERT_MSG_EQ(m_macSentNewPacketCalls,
+        NS_TEST_EXPECT_MSG_EQ(m_macSentNewPacketCalls,
                               1,
                               "Unexpected number of MAC layer SendNewPacket calls");
-        NS_TEST_ASSERT_MSG_EQ(m_macConfirmedTxOutcome,
+        NS_TEST_EXPECT_MSG_EQ(m_macConfirmedTxOutcome,
                               0,
                               "Unexpected number of MAC layer ConfirmedTransmissionOutcome calls");
     }
@@ -3059,25 +3058,25 @@ RetransmissionTest::DoRun()
         LoraFrameHeader fhdr;
         SendUplink(fhdr);
         NS_TEST_EXPECT_MSG_EQ(fhdr.GetFCnt(), 0, "Unexpected FCnt value in uplink FHDR");
-        NS_TEST_ASSERT_MSG_EQ(m_mac->GetUplinkFrameCounter(),
+        NS_TEST_EXPECT_MSG_EQ(m_mac->GetUplinkFrameCounter(),
                               1,
                               "Unexpected FCnt value in MAC layer");
-        NS_TEST_ASSERT_MSG_EQ(m_phyStartSendingCalls,
+        NS_TEST_EXPECT_MSG_EQ(m_phyStartSendingCalls,
                               nbTrans,
                               "Unexpected number of PHY layer StartSending calls");
-        NS_TEST_ASSERT_MSG_EQ(m_phyReceivedPacketCalls,
+        NS_TEST_EXPECT_MSG_EQ(m_phyReceivedPacketCalls,
                               0,
                               "Unexpected number of PHY layer ReceivedPacket calls");
-        NS_TEST_ASSERT_MSG_EQ(m_macSentNewPacketCalls,
+        NS_TEST_EXPECT_MSG_EQ(m_macSentNewPacketCalls,
                               1,
                               "Unexpected number of MAC layer SendNewPacket calls");
-        NS_TEST_ASSERT_MSG_EQ(m_macConfirmedTxOutcome,
+        NS_TEST_EXPECT_MSG_EQ(m_macConfirmedTxOutcome,
                               1,
                               "Unexpected number of MAC layer ConfirmedTransmissionOutcome calls");
-        NS_TEST_ASSERT_MSG_EQ(m_numTransmissions,
+        NS_TEST_EXPECT_MSG_EQ(m_numTransmissions,
                               nbTrans,
                               "Unexpected number of transmissions for confirmed packet");
-        NS_TEST_ASSERT_MSG_EQ(m_successfullyAcked,
+        NS_TEST_EXPECT_MSG_EQ(m_successfullyAcked,
                               false,
                               "Unexpected acknowledgment state for confirmed packet");
     }
@@ -3095,25 +3094,25 @@ RetransmissionTest::DoRun()
         LoraFrameHeader fhdr;
         SendUplink(fhdr);
         NS_TEST_EXPECT_MSG_EQ(fhdr.GetFCnt(), 0, "Unexpected FCnt value in uplink FHDR");
-        NS_TEST_ASSERT_MSG_EQ(m_mac->GetUplinkFrameCounter(),
+        NS_TEST_EXPECT_MSG_EQ(m_mac->GetUplinkFrameCounter(),
                               2,
                               "Unexpected FCnt value in MAC layer");
-        NS_TEST_ASSERT_MSG_EQ(m_phyStartSendingCalls,
+        NS_TEST_EXPECT_MSG_EQ(m_phyStartSendingCalls,
                               2 + nbTrans,
                               "Unexpected number of PHY layer StartSending calls");
-        NS_TEST_ASSERT_MSG_EQ(m_phyReceivedPacketCalls,
+        NS_TEST_EXPECT_MSG_EQ(m_phyReceivedPacketCalls,
                               0,
                               "Unexpected number of PHY layer ReceivedPacket calls");
-        NS_TEST_ASSERT_MSG_EQ(m_macSentNewPacketCalls,
+        NS_TEST_EXPECT_MSG_EQ(m_macSentNewPacketCalls,
                               2,
                               "Unexpected number of MAC layer SendNewPacket calls");
-        NS_TEST_ASSERT_MSG_EQ(m_macConfirmedTxOutcome,
+        NS_TEST_EXPECT_MSG_EQ(m_macConfirmedTxOutcome,
                               2,
                               "Unexpected number of MAC layer ConfirmedTransmissionOutcome calls");
-        NS_TEST_ASSERT_MSG_EQ(m_numTransmissions,
+        NS_TEST_EXPECT_MSG_EQ(m_numTransmissions,
                               2,
                               "Unexpected number of transmissions for confirmed packet");
-        NS_TEST_ASSERT_MSG_EQ(m_successfullyAcked,
+        NS_TEST_EXPECT_MSG_EQ(m_successfullyAcked,
                               false,
                               "Unexpected acknowledgment state for confirmed packet");
     }
@@ -3131,25 +3130,25 @@ RetransmissionTest::DoRun()
         LoraFrameHeader fhdr;
         SendUplink(fhdr);
         NS_TEST_EXPECT_MSG_EQ(fhdr.GetFCnt(), 0, "Unexpected FCnt value in uplink FHDR");
-        NS_TEST_ASSERT_MSG_EQ(m_mac->GetUplinkFrameCounter(),
+        NS_TEST_EXPECT_MSG_EQ(m_mac->GetUplinkFrameCounter(),
                               2,
                               "Unexpected FCnt value in MAC layer");
-        NS_TEST_ASSERT_MSG_EQ(m_phyStartSendingCalls,
+        NS_TEST_EXPECT_MSG_EQ(m_phyStartSendingCalls,
                               3 + nbTrans,
                               "Unexpected number of PHY layer StartSending calls");
-        NS_TEST_ASSERT_MSG_EQ(m_phyReceivedPacketCalls,
+        NS_TEST_EXPECT_MSG_EQ(m_phyReceivedPacketCalls,
                               0,
                               "Unexpected number of PHY layer ReceivedPacket calls");
-        NS_TEST_ASSERT_MSG_EQ(m_macSentNewPacketCalls,
+        NS_TEST_EXPECT_MSG_EQ(m_macSentNewPacketCalls,
                               2,
                               "Unexpected number of MAC layer SendNewPacket calls");
-        NS_TEST_ASSERT_MSG_EQ(m_macConfirmedTxOutcome,
+        NS_TEST_EXPECT_MSG_EQ(m_macConfirmedTxOutcome,
                               2,
                               "Unexpected number of MAC layer ConfirmedTransmissionOutcome calls");
-        NS_TEST_ASSERT_MSG_EQ(m_numTransmissions,
+        NS_TEST_EXPECT_MSG_EQ(m_numTransmissions,
                               3,
                               "Unexpected number of transmissions for confirmed packet");
-        NS_TEST_ASSERT_MSG_EQ(m_successfullyAcked,
+        NS_TEST_EXPECT_MSG_EQ(m_successfullyAcked,
                               false,
                               "Unexpected acknowledgment state for confirmed packet");
     }
@@ -3164,25 +3163,25 @@ RetransmissionTest::DoRun()
         LoraFrameHeader fhdr;
         SendUplink(fhdr);
         NS_TEST_EXPECT_MSG_EQ(fhdr.GetFCnt(), 0, "Unexpected FCnt value in uplink FHDR");
-        NS_TEST_ASSERT_MSG_EQ(m_mac->GetUplinkFrameCounter(),
+        NS_TEST_EXPECT_MSG_EQ(m_mac->GetUplinkFrameCounter(),
                               1,
                               "Unexpected FCnt value in MAC layer");
-        NS_TEST_ASSERT_MSG_EQ(m_phyStartSendingCalls,
+        NS_TEST_EXPECT_MSG_EQ(m_phyStartSendingCalls,
                               nbTrans,
                               "Unexpected number of PHY layer StartSending calls");
-        NS_TEST_ASSERT_MSG_EQ(m_phyReceivedPacketCalls,
+        NS_TEST_EXPECT_MSG_EQ(m_phyReceivedPacketCalls,
                               1,
                               "Unexpected number of PHY layer ReceivedPacket calls");
-        NS_TEST_ASSERT_MSG_EQ(m_macSentNewPacketCalls,
+        NS_TEST_EXPECT_MSG_EQ(m_macSentNewPacketCalls,
                               1,
                               "Unexpected number of MAC layer SendNewPacket calls");
-        NS_TEST_ASSERT_MSG_EQ(m_macConfirmedTxOutcome,
+        NS_TEST_EXPECT_MSG_EQ(m_macConfirmedTxOutcome,
                               1,
                               "Unexpected number of MAC layer ConfirmedTransmissionOutcome calls");
-        NS_TEST_ASSERT_MSG_EQ(m_numTransmissions,
+        NS_TEST_EXPECT_MSG_EQ(m_numTransmissions,
                               nbTrans,
                               "Unexpected number of transmissions for confirmed packet");
-        NS_TEST_ASSERT_MSG_EQ(m_successfullyAcked,
+        NS_TEST_EXPECT_MSG_EQ(m_successfullyAcked,
                               false,
                               "Unexpected acknowledgment state for confirmed packet");
     }
@@ -3197,25 +3196,25 @@ RetransmissionTest::DoRun()
         LoraFrameHeader fhdr;
         SendUplink(fhdr);
         NS_TEST_EXPECT_MSG_EQ(fhdr.GetFCnt(), 0, "Unexpected FCnt value in uplink FHDR");
-        NS_TEST_ASSERT_MSG_EQ(m_mac->GetUplinkFrameCounter(),
+        NS_TEST_EXPECT_MSG_EQ(m_mac->GetUplinkFrameCounter(),
                               1,
                               "Unexpected FCnt value in MAC layer");
-        NS_TEST_ASSERT_MSG_EQ(m_phyStartSendingCalls,
+        NS_TEST_EXPECT_MSG_EQ(m_phyStartSendingCalls,
                               10,
                               "Unexpected number of PHY layer StartSending calls");
-        NS_TEST_ASSERT_MSG_EQ(m_phyReceivedPacketCalls,
+        NS_TEST_EXPECT_MSG_EQ(m_phyReceivedPacketCalls,
                               1,
                               "Unexpected number of PHY layer ReceivedPacket calls");
-        NS_TEST_ASSERT_MSG_EQ(m_macSentNewPacketCalls,
+        NS_TEST_EXPECT_MSG_EQ(m_macSentNewPacketCalls,
                               1,
                               "Unexpected number of MAC layer SendNewPacket calls");
-        NS_TEST_ASSERT_MSG_EQ(m_macConfirmedTxOutcome,
+        NS_TEST_EXPECT_MSG_EQ(m_macConfirmedTxOutcome,
                               1,
                               "Unexpected number of MAC layer ConfirmedTransmissionOutcome calls");
-        NS_TEST_ASSERT_MSG_EQ(m_numTransmissions,
+        NS_TEST_EXPECT_MSG_EQ(m_numTransmissions,
                               10,
                               "Unexpected number of transmissions for confirmed packet");
-        NS_TEST_ASSERT_MSG_EQ(m_successfullyAcked,
+        NS_TEST_EXPECT_MSG_EQ(m_successfullyAcked,
                               true,
                               "Unexpected acknowledgment state for confirmed packet");
     }
