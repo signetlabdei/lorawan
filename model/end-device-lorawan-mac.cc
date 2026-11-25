@@ -11,7 +11,7 @@
 
 #include "end-device-lorawan-mac.h"
 
-#include "lora-phy.h"
+#include "end-device-lora-phy.h"
 
 #include "ns3/energy-source-container.h"
 #include "ns3/log.h"
@@ -163,6 +163,12 @@ EndDeviceLorawanMac::Send(Ptr<Packet> packet)
 bool
 EndDeviceLorawanMac::ValidatePacketForSend(Ptr<const Packet> packet, Time& nextTxDelay) const
 {
+    if (DynamicCast<EndDeviceLoraPhy>(m_phy)->GetState() == EndDeviceLoraPhy::State::OFF)
+    {
+        NS_LOG_DEBUG("Send canceled because PHY device is OFF");
+        return false;
+    }
+
     // Initialize output delay to max
     nextTxDelay = Time::Max();
 

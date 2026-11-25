@@ -66,6 +66,11 @@ class EndDeviceLoraPhyListener
      * Notify listeners that the device entered RX_ACTIVE state.
      */
     virtual void NotifyRxActive() = 0;
+
+    /**
+     * Notify listeners that the device entered OFF state
+     */
+    virtual void NotifyOff() = 0;
 };
 
 /**
@@ -191,7 +196,12 @@ class EndDeviceLoraPhy : public LoraPhy
          *
          * @todo In RXCONTINUOUS mode, the PHY goes back to RX_ENABLED instead.
          */
-        RX_ACTIVE
+        RX_ACTIVE,
+
+        /**
+         * The PHY layer is turned OFF, unable to perform TX or RX actions.
+         */
+        OFF
 
         // NOTE: When extending/updating, please update operator<< accordingly.
     };
@@ -260,6 +270,15 @@ class EndDeviceLoraPhy : public LoraPhy
                        uint32_t bandwidthHz,
                        uint8_t symbNumTimeout,
                        RxTimeoutCallback rxTimeoutCallback);
+
+    /**
+     * Put in off mode.
+     */
+    void SetOffMode();
+    /**
+     * Resume from off mode.
+     */
+    void ResumeFromOff();
 
     /**
      * Add the input listener to the list of objects to be notified of PHY-level
@@ -456,6 +475,13 @@ class EndDeviceLoraPhy : public LoraPhy
      * This fails if not in RX_ENABLED state.
      */
     void SwitchToRxActive();
+
+    /**
+     * Switch to the OFF state.
+     *
+     * This fails if already in OFF state.
+     */
+    void SwitchToOff();
 
     /**
      * Notify all EndDeviceLoraPhyListener objects of the given PHY event.

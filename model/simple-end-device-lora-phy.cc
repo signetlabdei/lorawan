@@ -75,8 +75,12 @@ SimpleEndDeviceLoraPhy::Send(Ptr<Packet> packet,
     m_regs.frequencyHz = frequencyHz;
     m_regs.txPowerDbm = txPowerDbm;
 
-    // Switch to the TX state
-    RequestTxMode();
+    // Request the TX state
+    if (RequestTxMode(); GetState() == State::OFF)
+    {
+        NS_LOG_DEBUG("Unable to start transmission, device turned OFF (low-battery)");
+        return;
+    }
 
     // Compute the duration of the modulated transmission
     Time duration = GetTimeOnAir(packet->GetSize(), txParams);
@@ -203,12 +207,15 @@ SimpleEndDeviceLoraPhy::StartReceive(Ptr<Packet> packet,
     }
 
     // Preamble detected, we lock onto the transmission and start receiving
-    DoStartReceive();
+    if (DoStartReceive(); GetState() == State::OFF)
+    {
+        NS_LOG_DEBUG("Reception aborted, device turned OFF (low-battery)");
+        return;
+    }
     // Fire the beginning of reception trace source
     m_phyRxBeginTrace(packet);
 
-    // Schedule the end of the reception of the packet
-    NS_LOG_INFO("Scheduling reception of a packet. End in " << duration.As(Time::S));
+    NS_LOG_INFO("Starting reception of a packet. End in " << duration.As(Time::S));
     Simulator::Schedule(duration, &SimpleEndDeviceLoraPhy::EndReceive, this, packet, event);
 }
 
@@ -217,10 +224,15 @@ SimpleEndDeviceLoraPhy::EndReceive(Ptr<Packet> packet, Ptr<LoraInterferenceHelpe
 {
     NS_LOG_FUNCTION(this << packet << event);
 
-    // The demodulation terminated, automatically switch to Standby
-    DoEndReceive();
     // Fire the trace source
     m_phyRxEndTrace(packet);
+
+    // The demodulation terminated, automatically switch to Standby
+    if (DoEndReceive(); GetState() == State::OFF)
+    {
+        NS_LOG_DEBUG("Device turned OFF on reception end (low-battery)");
+        return;
+    }
 
     // Set the receive power of this packet in the LoraTag: this information can
     // be useful for upper layers trying to control link quality.

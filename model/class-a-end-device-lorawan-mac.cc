@@ -182,8 +182,14 @@ void
 ClassAEndDeviceLorawanMac::OpenFirstReceiveWindow()
 {
     NS_LOG_FUNCTION(this);
-    // We should always be in SLEEP mode at this point
     auto phyState = DynamicCast<EndDeviceLoraPhy>(m_phy)->GetState();
+    if (phyState == EndDeviceLoraPhy::State::OFF)
+    {
+        NS_LOG_DEBUG("Receive windows canceled because PHY device is OFF");
+        m_secondReceiveWindow.Cancel();
+        return;
+    }
+    // We should always be in SLEEP mode at this point
     NS_ASSERT_MSG(phyState == EndDeviceLoraPhy::State::SLEEP,
                   "Unexpected PHY state on RX1 opening: phyState=" << phyState);
 
@@ -218,17 +224,21 @@ void
 ClassAEndDeviceLorawanMac::OpenSecondReceiveWindow()
 {
     NS_LOG_FUNCTION(this);
-    // We might be in SLEEP or in RX_ACTIVE mode at this point
     auto phyState = DynamicCast<EndDeviceLoraPhy>(m_phy)->GetState();
-    NS_ASSERT_MSG(phyState == EndDeviceLoraPhy::State::SLEEP ||
-                      phyState == EndDeviceLoraPhy::State::RX_ACTIVE,
-                  "Unexpected PHY state on RX2 opening: phyState=" << phyState);
-
-    // Return immediately if a reception started on RX1 has not concluded yet
-    if (phyState == EndDeviceLoraPhy::State::RX_ACTIVE)
+    if (phyState == EndDeviceLoraPhy::State::OFF)
     {
+        NS_LOG_DEBUG("Second receive window canceled because PHY device is OFF");
         return;
     }
+    // Return immediately if a reception started on RX1 has not concluded yet
+    else if (phyState == EndDeviceLoraPhy::State::RX_ACTIVE)
+    {
+        NS_LOG_DEBUG("Active reception in RX1, second reception window canceled");
+        return;
+    }
+    // We should always be in SLEEP mode at this point
+    NS_ASSERT_MSG(phyState == EndDeviceLoraPhy::State::SLEEP,
+                  "Unexpected PHY state on RX2 opening: phyState=" << phyState);
 
     // Gather the parameters required for the second reception window
     NS_LOG_DEBUG("m_secondReceiveWindowFrequencyHz=" << m_secondReceiveWindowFrequencyHz
