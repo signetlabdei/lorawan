@@ -98,6 +98,13 @@ LoraRadioEnergyModel::SetEnergySource(Ptr<energy::EnergySource> source)
     NS_LOG_FUNCTION(this << source);
     NS_ASSERT(source);
     m_source = source;
+    m_switchToOffEvent.Cancel();
+    const auto durationToOff = GetMaximumTimeInState(m_currentState);
+    m_switchToOffEvent = Simulator::Schedule(durationToOff,
+                                             &LoraRadioEnergyModel::ChangeState,
+                                             this,
+                                             static_cast<int>(EndDeviceLoraPhy::State::OFF));
+    NS_LOG_DEBUG("Scheduled power-OFF in " << durationToOff.As(Time::S));
 }
 
 double
@@ -187,7 +194,7 @@ LoraRadioEnergyModel::SetEnergyDepletionCallback(LoraRadioEnergyDepletionCallbac
     NS_LOG_FUNCTION(this);
     if (callback.IsNull())
     {
-        NS_LOG_DEBUG("LoraRadioEnergyModel:Setting NULL energy depletion callback!");
+        NS_LOG_DEBUG("Setting NULL energy depletion callback!");
     }
     m_energyDepletionCallback = callback;
 }
@@ -198,7 +205,7 @@ LoraRadioEnergyModel::SetEnergyRechargedCallback(LoraRadioEnergyRechargedCallbac
     NS_LOG_FUNCTION(this);
     if (callback.IsNull())
     {
-        NS_LOG_DEBUG("LoraRadioEnergyModel:Setting NULL energy recharged callback!");
+        NS_LOG_DEBUG("Setting NULL energy recharged callback!");
     }
     m_energyRechargedCallback = callback;
 }
@@ -221,6 +228,10 @@ LoraRadioEnergyModel::SetTxCurrentFromModel(double txPowerDbm)
 Time
 LoraRadioEnergyModel::GetMaximumTimeInState(EndDeviceLoraPhy::State state) const
 {
+    if (state == EndDeviceLoraPhy::State::OFF)
+    {
+        NS_FATAL_ERROR("Requested maximum remaining time for OFF state");
+    }
     const auto remainingEnergy = m_source->GetRemainingEnergy();
     const auto supplyVoltage = m_source->GetSupplyVoltage();
     const auto current = GetStateA(state);
@@ -235,6 +246,14 @@ LoraRadioEnergyModel::ChangeState(int newState)
 
     m_nPendingChangeState++;
 
+    // handle nested calls to this function on energy depletion detection
+    if (m_nPendingChangeState > 1 && newPhyState == EndDeviceLoraPhy::State::OFF)
+    {
+        SetLoraRadioState(newPhyState);
+        m_nPendingChangeState--;
+        return;
+    }
+
     const auto duration = Simulator::Now() - m_lastUpdateTime;
     NS_ASSERT(duration.IsPositive()); // check if duration is valid
 
@@ -244,7 +263,15 @@ LoraRadioEnergyModel::ChangeState(int newState)
 
     // update total energy consumption
     m_totalEnergyConsumption += energyToDecrease;
-    NS_ASSERT(m_totalEnergyConsumption <= m_source->GetInitialEnergy());
+
+    // log energy consumption
+    const auto initialEnergy = m_source->GetInitialEnergy();
+    NS_LOG_DEBUG("" << "initialEnergy=" << initialEnergy << "J, "
+                    << "totalEnergyConsumption=" << m_totalEnergyConsumption << "J, "
+                    << "remainingEnergy=" << initialEnergy - m_totalEnergyConsumption << "J, "
+                    << "level=" << (1 - m_totalEnergyConsumption / initialEnergy) * 100 << "%");
+
+    NS_ASSERT(m_totalEnergyConsumption <= initialEnergy);
 
     // update last update time stamp
     m_lastUpdateTime = Simulator::Now();
@@ -253,30 +280,38 @@ LoraRadioEnergyModel::ChangeState(int newState)
     m_source->UpdateEnergySource();
 
     // in case the energy source is found to be depleted during the last update, a callback might be
-    // invoked that might cause a change in the Lora PHY state (e.g., the PHY is put into SLEEP
+    // invoked that might cause a change in the Lora PHY state (e.g., the PHY is put into OFF
     // mode). This in turn causes a new call to this member function, with the consequence that the
     // previous instance is resumed after the termination of the new instance. In particular, the
-    // state set by the previous instance is erroneously the final state stored in m_currentState.
-    // The check below ensures that previous instances do not change m_currentState.
+    // state set by the previous instance would erroneously be the final state stored in
+    // m_currentState. The check below ensures that previous instances do not change m_currentState.
 
-    if (m_nPendingChangeState <= 1)
+    if (m_nPendingChangeState <= 1 && m_currentState != EndDeviceLoraPhy::State::OFF)
     {
-        // update current state & last update time stamp
+        // update current state
         SetLoraRadioState(newPhyState);
-
-        // some debug message
-        NS_LOG_DEBUG("LoraRadioEnergyModel:Total energy consumption is " << m_totalEnergyConsumption
-                                                                         << "J");
     }
 
     m_nPendingChangeState--;
+
+    // conditionally reschedule OFF switch after state change
+    m_switchToOffEvent.Cancel();
+    if (m_currentState != EndDeviceLoraPhy::State::OFF)
+    {
+        const auto durationToOff = GetMaximumTimeInState(m_currentState);
+        m_switchToOffEvent = Simulator::Schedule(durationToOff,
+                                                 &LoraRadioEnergyModel::ChangeState,
+                                                 this,
+                                                 static_cast<int>(EndDeviceLoraPhy::State::OFF));
+        NS_LOG_DEBUG("Scheduled power-OFF in " << durationToOff.As(Time::S));
+    }
 }
 
 void
 LoraRadioEnergyModel::HandleEnergyDepletion()
 {
     NS_LOG_FUNCTION(this);
-    NS_LOG_DEBUG("LoraRadioEnergyModel:Energy is depleted!");
+    NS_LOG_DEBUG("Energy is depleted!");
     // invoke energy depletion callback, if set.
     if (!m_energyDepletionCallback.IsNull())
     {
@@ -288,7 +323,7 @@ void
 LoraRadioEnergyModel::HandleEnergyRecharged()
 {
     NS_LOG_FUNCTION(this);
-    NS_LOG_DEBUG("LoraRadioEnergyModel:Energy is recharged!");
+    NS_LOG_DEBUG("Energy is recharged!");
     // invoke energy recharged callback, if set.
     if (!m_energyRechargedCallback.IsNull())
     {
@@ -300,7 +335,7 @@ void
 LoraRadioEnergyModel::HandleEnergyChanged()
 {
     NS_LOG_FUNCTION(this);
-    NS_LOG_DEBUG("LoraRadioEnergyModel:Energy changed!");
+    NS_LOG_DEBUG("Energy changed!");
 }
 
 std::shared_ptr<LoraRadioEnergyModelPhyListener>
@@ -336,8 +371,10 @@ LoraRadioEnergyModel::GetStateA(EndDeviceLoraPhy::State state) const
     case EndDeviceLoraPhy::State::RX_ENABLED:
     case EndDeviceLoraPhy::State::RX_ACTIVE:
         return m_rxCurrentA;
+    case EndDeviceLoraPhy::State::OFF:
+        return 0.0;
     }
-    NS_FATAL_ERROR("LoraRadioEnergyModel: undefined radio state " << m_currentState);
+    NS_FATAL_ERROR("Undefined radio state " << m_currentState);
 }
 
 double
@@ -351,8 +388,7 @@ LoraRadioEnergyModel::SetLoraRadioState(const EndDeviceLoraPhy::State state)
 {
     NS_LOG_FUNCTION(this << state);
     m_currentState = state;
-    NS_LOG_DEBUG("LoraRadioEnergyModel: Switching to state: " << state
-                                                              << " at time = " << Simulator::Now());
+    NS_LOG_DEBUG("Switching to state: " << state << " at time = " << Simulator::Now().As(Time::S));
 }
 
 // -------------------------------------------------------------------------- //
@@ -444,6 +480,17 @@ LoraRadioEnergyModelPhyListener::NotifyRxActive()
         NS_FATAL_ERROR("LoraRadioEnergyModelPhyListener:Change state callback not set!");
     }
     m_changeStateCallback(static_cast<int>(EndDeviceLoraPhy::State::RX_ACTIVE));
+}
+
+void
+LoraRadioEnergyModelPhyListener::NotifyOff()
+{
+    NS_LOG_FUNCTION(this);
+    if (m_changeStateCallback.IsNull())
+    {
+        NS_FATAL_ERROR("LoraRadioEnergyModelPhyListener:Change state callback not set!");
+    }
+    m_changeStateCallback(static_cast<int>(EndDeviceLoraPhy::State::OFF));
 }
 
 } // namespace lorawan

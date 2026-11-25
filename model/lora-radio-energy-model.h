@@ -58,6 +58,7 @@ class LoraRadioEnergyModelPhyListener : public EndDeviceLoraPhyListener
     void NotifyTx(double txPowerDbm) override;
     void NotifyRxEnabled() override;
     void NotifyRxActive() override;
+    void NotifyOff() override;
 
   private:
     /**
@@ -321,6 +322,8 @@ class LoraRadioEnergyModel : public energy::DeviceEnergyModel
 
     /// EndDeviceLoraPhy listener
     std::shared_ptr<LoraRadioEnergyModelPhyListener> m_listener;
+
+    EventId m_switchToOffEvent; ///< switch to off event
 };
 
 } // namespace lorawan

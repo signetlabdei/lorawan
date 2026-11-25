@@ -9,7 +9,6 @@
 #include "lora-radio-energy-model-helper.h"
 
 #include "ns3/lora-net-device.h"
-#include "ns3/lora-radio-energy-model.h"
 #include "ns3/lora-tx-current-model.h"
 
 namespace ns3
@@ -32,6 +31,20 @@ LoraRadioEnergyModelHelper::Set(std::string name, const AttributeValue& v)
     m_radioEnergy.Set(name, v);
 }
 
+void
+LoraRadioEnergyModelHelper::SetDepletionCallback(
+    LoraRadioEnergyModel::LoraRadioEnergyDepletionCallback callback)
+{
+    m_depletionCallback = callback;
+}
+
+void
+LoraRadioEnergyModelHelper::SetRechargedCallback(
+    LoraRadioEnergyModel::LoraRadioEnergyRechargedCallback callback)
+{
+    m_rechargedCallback = callback;
+}
+
 /*
  * Private function starts here.
  */
@@ -42,17 +55,36 @@ LoraRadioEnergyModelHelper::DoInstall(Ptr<NetDevice> device, Ptr<energy::EnergyS
     NS_ASSERT(device);
     NS_ASSERT(source);
     // check if device is LoraNetDevice
-    std::string deviceName = device->GetInstanceTypeId().GetName();
+    auto deviceName = device->GetInstanceTypeId().GetName();
     if (deviceName != "ns3::LoraNetDevice")
     {
         NS_FATAL_ERROR("NetDevice type is not LoraNetDevice!");
     }
-    Ptr<Node> node = device->GetNode();
-    Ptr<LoraRadioEnergyModel> model = m_radioEnergy.Create<LoraRadioEnergyModel>();
+    auto node = device->GetNode();
+    auto model = m_radioEnergy.Create<LoraRadioEnergyModel>();
     NS_ASSERT(model);
 
-    Ptr<LoraNetDevice> loraDevice = DynamicCast<LoraNetDevice>(device);
-    Ptr<EndDeviceLoraPhy> loraPhy = DynamicCast<EndDeviceLoraPhy>(loraDevice->GetPhy());
+    auto loraDevice = DynamicCast<LoraNetDevice>(device);
+    auto loraPhy = DynamicCast<EndDeviceLoraPhy>(loraDevice->GetPhy());
+    loraPhy->SetLoraRadioEnergyModel(model);
+    if (m_depletionCallback.IsNull())
+    {
+        model->SetEnergyDepletionCallback(MakeCallback(&EndDeviceLoraPhy::SetOffMode, loraPhy));
+    }
+    else
+    {
+        model->SetEnergyDepletionCallback(m_depletionCallback);
+    }
+    // set energy recharged callback
+    // if none is specified, make a callback to EndDeviceLoraPhy::ResumeFromOff
+    if (m_rechargedCallback.IsNull())
+    {
+        model->SetEnergyRechargedCallback(MakeCallback(&EndDeviceLoraPhy::ResumeFromOff, loraPhy));
+    }
+    else
+    {
+        model->SetEnergyRechargedCallback(m_rechargedCallback);
+    }
     // add model to device model list in energy source
     source->AppendDeviceEnergyModel(model);
     // set energy source pointer

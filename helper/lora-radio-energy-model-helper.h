@@ -10,6 +10,7 @@
 #define LORA_RADIO_ENERGY_MODEL_HELPER_H
 
 #include "ns3/energy-model-helper.h"
+#include "ns3/lora-radio-energy-model.h"
 
 namespace ns3
 {
@@ -38,6 +39,20 @@ class LoraRadioEnergyModelHelper : public DeviceEnergyModelHelper
     void Set(std::string name, const AttributeValue& v) override;
 
     /**
+     * @param callback Callback function for energy depletion handling.
+     *
+     * Sets the callback to be invoked when energy is depleted.
+     */
+    void SetDepletionCallback(LoraRadioEnergyModel::LoraRadioEnergyDepletionCallback callback);
+
+    /**
+     * @param callback Callback function for energy recharged handling.
+     *
+     * Sets the callback to be invoked when energy is recharged.
+     */
+    void SetRechargedCallback(LoraRadioEnergyModel::LoraRadioEnergyRechargedCallback callback);
+
+    /**
      * @tparam Ts \deduced Argument types
      * @param name the name of the model to set
      * @param [in] args Name and AttributeValue pairs to set.
@@ -59,7 +74,11 @@ class LoraRadioEnergyModelHelper : public DeviceEnergyModelHelper
                                              Ptr<energy::EnergySource> source) const override;
 
   private:
-    ObjectFactory m_radioEnergy;    ///< radio energy
+    ObjectFactory m_radioEnergy; ///< radio energy
+    LoraRadioEnergyModel::LoraRadioEnergyDepletionCallback
+        m_depletionCallback; ///< radio energy depletion callback
+    LoraRadioEnergyModel::LoraRadioEnergyRechargedCallback
+        m_rechargedCallback;        ///< radio energy recharged callback
     ObjectFactory m_txCurrentModel; ///< transmit current model
 };
 
