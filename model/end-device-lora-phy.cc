@@ -55,7 +55,8 @@ EndDeviceLoraPhy::GetTypeId()
 }
 
 EndDeviceLoraPhy::EndDeviceLoraPhy()
-    : m_state(State::STANDBY) // Default from SX1272/73 datasheet (Rev. 4, Jan. 2019)
+    : m_tracedPacket(nullptr),
+      m_state(State::STANDBY) // Default from SX1272/73 datasheet (Rev. 4, Jan. 2019)
 {
     NS_LOG_FUNCTION(this);
 }
@@ -123,7 +124,21 @@ void
 EndDeviceLoraPhy::SetOffMode()
 {
     NS_LOG_FUNCTION(this);
+    if (m_endTxEvent.IsPending())
+    {
+        NS_LOG_DEBUG("Device turned OFF during transmission!");
+        m_endTxEvent.Cancel();
+        m_stopSending(m_tracedPacket);
+        m_tracedPacket = nullptr;
+    }
     m_rxTimeoutEvent.Cancel();
+    if (m_endRxEvent.IsPending())
+    {
+        NS_LOG_DEBUG("Device turned OFF during reception!");
+        m_endRxEvent.Cancel();
+        m_phyRxEndTrace(m_tracedPacket);
+        m_tracedPacket = nullptr;
+    }
     SwitchToOff();
     m_regs = {0};
 }
@@ -166,6 +181,7 @@ EndDeviceLoraPhy::TxFinished(Ptr<const Packet> packet)
                   "Unexpected m_state=" << m_state << " before automatic STANDBY transition");
     // Call the trace source
     m_stopSending(packet);
+    m_tracedPacket = nullptr;
     // Automatically switch to STANDBY mode.
     if (SwitchToStandBy(); m_state == State::OFF)
     {

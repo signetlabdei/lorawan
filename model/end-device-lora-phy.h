@@ -415,6 +415,11 @@ class EndDeviceLoraPhy : public LoraPhy
 
     EndDeviceLoraRegisters m_regs; //!< High level model of LoRa chip registers
 
+    Ptr<Packet> m_tracedPacket; //!< Packet currently being traced in TX/RX
+
+    EventId m_endRxEvent; //!< the end of RX_ACTIVE event
+    EventId m_endTxEvent; //!< the end of TX event
+
     Ptr<LoraRadioEnergyModel> m_loraRadioEnergyModel; //!< LoRa radio energy model
 
   private:

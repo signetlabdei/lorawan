@@ -107,6 +107,7 @@ SimpleEndDeviceLoraPhy::Send(Ptr<Packet> packet,
     packet->AddPacketTag(tag);
 
     // Call the trace source
+    m_tracedPacket = packet;
     m_startSending(packet, (m_device) ? m_device->GetNode()->GetId() : 0);
 
     if (crcError)
@@ -121,7 +122,7 @@ SimpleEndDeviceLoraPhy::Send(Ptr<Packet> packet,
     m_channel->Send(this, packet, frequencyHz, iqPolarity, txParams, txPowerDbm, duration);
 
     // Schedule a call to self to signal the transmission modulation end
-    Simulator::Schedule(duration, &SimpleEndDeviceLoraPhy::TxFinished, this, packet);
+    m_endTxEvent = Simulator::Schedule(duration, &SimpleEndDeviceLoraPhy::TxFinished, this, packet);
 }
 
 void
@@ -213,10 +214,12 @@ SimpleEndDeviceLoraPhy::StartReceive(Ptr<Packet> packet,
         return;
     }
     // Fire the beginning of reception trace source
+    m_tracedPacket = packet;
     m_phyRxBeginTrace(packet);
 
     NS_LOG_INFO("Starting reception of a packet. End in " << duration.As(Time::S));
-    Simulator::Schedule(duration, &SimpleEndDeviceLoraPhy::EndReceive, this, packet, event);
+    m_endRxEvent =
+        Simulator::Schedule(duration, &SimpleEndDeviceLoraPhy::EndReceive, this, packet, event);
 }
 
 void
@@ -226,6 +229,7 @@ SimpleEndDeviceLoraPhy::EndReceive(Ptr<Packet> packet, Ptr<LoraInterferenceHelpe
 
     // Fire the trace source
     m_phyRxEndTrace(packet);
+    m_tracedPacket = nullptr;
 
     // The demodulation terminated, automatically switch to Standby
     if (DoEndReceive(); GetState() == State::OFF)
