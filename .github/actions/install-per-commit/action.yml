@@ -14,7 +14,7 @@ runs:
         pacman -Syu --noconfirm
         base-devel gcc clang libc++ cmake ninja ccache
         python
-        wget
+        git wget
     - name: "Checkout this repository as ns-3 module"
       uses: ./.github/actions/checkout-in-ns3
     - name: "Format a string id for the build conf. of this job"

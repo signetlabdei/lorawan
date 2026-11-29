@@ -37,16 +37,8 @@ jobs:
           --enable-clang-tidy
           --enable-examples --enable-tests --enable-asserts
           --enable-modules lorawan
-      - name: "Prepare env"
-        run: |
-          git="git -C src/lorawan"
-          URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
-          DEFAULT_BRANCH=$($git remote show $URL | sed -n '/HEAD branch:/s/.*: //p')
-          echo "DEFAULT_BRANCH=$DEFAULT_BRANCH" >> $GITHUB_ENV
-          if ($git remote | grep -qw upstream); then $git remote remove upstream; fi
-          $git remote add -t $DEFAULT_BRANCH --no-tags -f upstream $URL
-          FILES_CHANGED=$($git diff --name-only --line-prefix=src/lorawan/ upstream/$DEFAULT_BRANCH)
-          echo "FILES_CHANGED=$FILES_CHANGED" | tr '\n' ' ' >> $GITHUB_ENV
+      - name: "Prepare environment variables"
+        uses: ./.github/actions/prep-env
       - name: "Select files to check"
         shell: bash
         run: >
