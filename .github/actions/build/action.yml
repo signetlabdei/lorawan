@@ -13,10 +13,7 @@ runs:
   using: "composite"
   steps:
     # Pre-configuration steps
-    # (skip ccache for --disable-precompiled-headers because it won't use it)
-    # (skip ccache for optimized because built files are architecture dependent)
-    - if: env.MODE != 'optimized' && ( ! contains(env.EXTRA_OPTIONS, '--disable-precompiled-headers') )
-      name: "Restore build cache of this job"
+    - name: "Restore build cache of this job"
       uses: hendrikmuhs/ccache-action@v1.2
       with:
         key: ${{ env.BUILD_ID }}
@@ -46,8 +43,7 @@ runs:
     - if: env.CACHE_MISS != '0'
       name: "Create tests placeholder"
       shell: bash
-      run: |
-        touch build/tests-$BUILD_ID.txt
+      run: touch build/tests-$BUILD_ID.txt
     - if: env.CACHE_MISS != '0'
       name: "Store tests placeholder"
       uses: actions/cache/save@v6
