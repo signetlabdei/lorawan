@@ -1,4 +1,4 @@
-# Base ns-3 CI job template for per-commit jobs involving building and testing
+# CI job for testing the documentation
 name: "Test documentation"
 run-name: "test-doc"
 
@@ -18,21 +18,8 @@ jobs:
         uses: actions/checkout@v7
         with:
           sparse-checkout: .github/actions
-      - name: "Install dependencies and checkout repo in ns-3"
-        uses: ./.github/actions/install-doc
-      - name: "Install additional dependencies for Doxygen"
-        run: |
-          pacman -Syu --noconfirm base-devel ninja cmake ccache clang22
-          pacman --noconfirm -U https://archive.archlinux.org/packages/d/doxygen/doxygen-1.16.1-3-x86_64.pkg.tar.zst
-      - name: "Build ns-3"
-        env:
-          BUILD_ID: per-commit-g++-debug
-          COMPILER: g++
-          MODE: debug
-        uses: ./.github/actions/build
-        with:
-          save-ccache: "false"
-          store-artifacts: "false"
+      - name: "Install dependencies, checkout repo in ns-3 and build it"
+        uses: ./.github/actions/doxygen
       - name: "Build ns-3 assemble-introspected-command-line"
         run: ./ns3 build assemble-introspected-command-line
       - name: "Check documentation coverage and formatting"

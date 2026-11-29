@@ -43,8 +43,7 @@ runs:
     - if: env.CACHE_MISS != '0'
       name: "Create tests placeholder"
       shell: bash
-      run: |
-        touch build/tests-$BUILD_ID.txt
+      run: touch build/tests-$BUILD_ID.txt
     - if: env.CACHE_MISS != '0'
       name: "Store tests placeholder"
       uses: actions/cache/save@v6
