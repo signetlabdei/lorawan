@@ -20,6 +20,8 @@ namespace ns3
 namespace lorawan
 {
 
+class LoraRadioEnergyModel;
+
 /**
  * @ingroup lorawan
  *
@@ -64,6 +66,11 @@ class EndDeviceLoraPhyListener
      * Notify listeners that the device entered RX_ACTIVE state.
      */
     virtual void NotifyRxActive() = 0;
+
+    /**
+     * Notify listeners that the device entered OFF state
+     */
+    virtual void NotifyOff() = 0;
 };
 
 /**
@@ -189,7 +196,12 @@ class EndDeviceLoraPhy : public LoraPhy
          *
          * @todo In RXCONTINUOUS mode, the PHY goes back to RX_ENABLED instead.
          */
-        RX_ACTIVE
+        RX_ACTIVE,
+
+        /**
+         * The PHY layer is turned OFF, unable to perform TX or RX actions.
+         */
+        OFF
 
         // NOTE: When extending/updating, please update operator<< accordingly.
     };
@@ -260,6 +272,15 @@ class EndDeviceLoraPhy : public LoraPhy
                        RxTimeoutCallback rxTimeoutCallback);
 
     /**
+     * Put in off mode.
+     */
+    void SetOffMode();
+    /**
+     * Resume from off mode.
+     */
+    void ResumeFromOff();
+
+    /**
      * Add the input listener to the list of objects to be notified of PHY-level
      * events.
      *
@@ -274,6 +295,13 @@ class EndDeviceLoraPhy : public LoraPhy
      * @param listener The listener to be unregistered.
      */
     void UnregisterListener(const std::shared_ptr<EndDeviceLoraPhyListener>& listener);
+
+    /**
+     * Sets the lora radio energy model.
+     *
+     * @param loraRadioEnergyModel the lora radio energy model
+     */
+    void SetLoraRadioEnergyModel(const Ptr<LoraRadioEnergyModel> loraRadioEnergyModel);
 
   protected:
     /**
@@ -387,6 +415,13 @@ class EndDeviceLoraPhy : public LoraPhy
 
     EndDeviceLoraRegisters m_regs; //!< High level model of LoRa chip registers
 
+    Ptr<Packet> m_tracedPacket; //!< Packet currently being traced in TX/RX
+
+    EventId m_endRxEvent; //!< the end of RX_ACTIVE event
+    EventId m_endTxEvent; //!< the end of TX event
+
+    Ptr<LoraRadioEnergyModel> m_loraRadioEnergyModel; //!< LoRa radio energy model
+
   private:
     /**
      * typedef for a list of EndDeviceLoraPhyListeners. We use weak pointers so that unregistering a
@@ -445,6 +480,13 @@ class EndDeviceLoraPhy : public LoraPhy
      * This fails if not in RX_ENABLED state.
      */
     void SwitchToRxActive();
+
+    /**
+     * Switch to the OFF state.
+     *
+     * This fails if already in OFF state.
+     */
+    void SwitchToOff();
 
     /**
      * Notify all EndDeviceLoraPhyListener objects of the given PHY event.

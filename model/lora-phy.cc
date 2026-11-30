@@ -154,6 +154,41 @@ LoraPhy::GetTimeOnAir(uint32_t phyPayloadLen, const LoraTxParameters& txParams)
     return Seconds(tPreamble + tPayload);
 }
 
+uint32_t
+LoraPhy::GetMaxPayloadLen(Time maxTxTime, const LoraTxParameters& txParams)
+{
+    const auto maxTimeS = maxTxTime.GetSeconds();
+    const auto sf = txParams.spreadingFactor;
+    const auto bw = txParams.bandwidthHz;
+    const auto cr = static_cast<int>(txParams.codingRate);
+    const auto preamble = txParams.preambleLenSymb;
+    const auto crc = static_cast<int>(txParams.crcEnabled);
+    const auto implicitHdr = static_cast<int>(txParams.implicitHeader);
+    const auto de = static_cast<int>(txParams.lowDataRateOptimize);
+
+    const double tSym = static_cast<double>(1u << sf) / bw;
+
+    const int nSymMax =
+        std::max(0, static_cast<int>(std::floor(maxTimeS / tSym - preamble - 4.25)));
+
+    const int A = static_cast<int>(std::floor(static_cast<double>(nSymMax - 8) / (cr + 4)));
+
+    const int numerator = 4 * (sf - 2 * de) * A + 4 * sf - 28 - 16 * crc + 20 * implicitHdr;
+
+    auto estimate =
+        static_cast<uint32_t>(std::max(0.0, std::floor(static_cast<double>(numerator) / 8.0)));
+
+    while (GetTimeOnAir(estimate + 1, txParams) <= maxTxTime)
+    {
+        ++estimate;
+    }
+    while (estimate > 0 && GetTimeOnAir(estimate, txParams) > maxTxTime)
+    {
+        --estimate;
+    }
+    return estimate;
+}
+
 TypeId
 LoraPhy::GetTypeId()
 {
@@ -186,6 +221,11 @@ LoraPhy::GetTypeId()
                             "Trace source indicating a packet "
                             "was correctly received",
                             MakeTraceSourceAccessor(&LoraPhy::m_successfullyReceivedPacket),
+                            "ns3::Packet::TracedCallback")
+            .AddTraceSource("LostPacketBecauseMalformed",
+                            "Trace source indicating a packet could not be correctly received "
+                            "because the CRC indicates a malformed or corrupted packet",
+                            MakeTraceSourceAccessor(&LoraPhy::m_malformedPacket),
                             "ns3::Packet::TracedCallback")
             .AddTraceSource("LostPacketBecauseInterference",
                             "Trace source indicating a packet "

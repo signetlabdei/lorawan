@@ -19,8 +19,8 @@ namespace lorawan
 /**
  * @ingroup lorawan
  *
- * Tag used to save various data about a packet, like its Spreading Factor and data about
- * interference.
+ * Tag used to save various data about a packet, like its PHY Tx parameters,
+ * interference and corruption data.
  */
 class LoraTag : public Tag
 {
@@ -32,14 +32,7 @@ class LoraTag : public Tag
     static TypeId GetTypeId();
     TypeId GetInstanceTypeId() const override;
 
-    /**
-     * Create a LoraTag with a given spreading factor and collision.
-     *
-     * @param sf The Spreading Factor.
-     * @param destroyedBy The spreading factor this tag's packet was destroyed by.
-     */
-    LoraTag(uint8_t sf = 0, uint8_t destroyedBy = 0);
-
+    LoraTag();           //! Default constructor
     ~LoraTag() override; //!< Destructor
 
     void Serialize(TagBuffer i) const override;
@@ -129,12 +122,31 @@ class LoraTag : public Tag
      */
     void SetDataRate(uint8_t dataRate);
 
+    /**
+     * Get the Cyclic Redundancy Check (CRC) error state for this packet after transmission.
+     *
+     * This is useful for signaling receivers that the packet was sent corrupted.
+     *
+     * @return The CRC error state.
+     */
+    bool GetTxCrcError() const;
+
+    /**
+     * Set the Cyclic Redundancy Check (CRC) error state for this packet after transmission.
+     *
+     * This is useful for signaling receivers that the packet was sent corrupted.
+     *
+     * @param txCrcError Whether there was corruption during packet Tx
+     */
+    void SetTxCrcError(bool txCrcError);
+
   private:
     uint8_t m_sf;           //!< The Spreading Factor used by the packet.
     uint8_t m_destroyedBy;  //!< The Spreading Factor that destroyed the packet.
     double m_receivePower;  //!< The reception power of this packet.
     uint8_t m_dataRate;     //!< The data rate that needs to be used to send this packet.
     uint32_t m_frequencyHz; //!< The frequency [Hz] of this packet
+    bool m_txCrcError;      //!< The Cyclic Redundancy Check (CRC) state
 };
 
 } // namespace lorawan

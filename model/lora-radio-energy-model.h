@@ -58,6 +58,7 @@ class LoraRadioEnergyModelPhyListener : public EndDeviceLoraPhyListener
     void NotifyTx(double txPowerDbm) override;
     void NotifyRxEnabled() override;
     void NotifyRxActive() override;
+    void NotifyOff() override;
 
   private:
     /**
@@ -121,6 +122,16 @@ class LoraRadioEnergyModel : public energy::DeviceEnergyModel
      * Callback type for energy recharged handling.
      */
     typedef Callback<void> LoraRadioEnergyRechargedCallback;
+
+    /**
+     * Small constant in Joules, subtracted from remaining energy of the source while scheduling for
+     * the future depletion event in the current energy consumption state of the PHY. Needed to
+     * prevent floating point to discrete time conversion errors, which can lead to more energy
+     * being consumed than what is available in the source.
+     *
+     * @see GetMaximumTimeInState
+     */
+    static constexpr double ENERGY_EPSILON_J = 2e-9;
 
     /**
      *  Register this type.
@@ -239,6 +250,15 @@ class LoraRadioEnergyModel : public energy::DeviceEnergyModel
     void ChangeState(int newState) override;
 
     /**
+     * @param state the lora state
+     *
+     * @returns the time the radio can stay in that state based on the remaining energy.
+     *
+     * @warning deducts small constant from remaining energy to prevent float arithmetic errors
+     */
+    Time GetMaximumTimeInState(EndDeviceLoraPhy::State state) const;
+
+    /**
      * Handles energy depletion.
      *
      * Implements energy::DeviceEnergyModel::HandleEnergyDepletion.
@@ -314,6 +334,8 @@ class LoraRadioEnergyModel : public energy::DeviceEnergyModel
 
     /// EndDeviceLoraPhy listener
     std::shared_ptr<LoraRadioEnergyModelPhyListener> m_listener;
+
+    EventId m_switchToOffEvent; ///< switch to off event
 };
 
 } // namespace lorawan

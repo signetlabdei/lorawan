@@ -7,6 +7,7 @@
  */
 
 // An essential include is test.h
+#include "ns3/basic-energy-source-helper.h"
 #include "ns3/constant-position-mobility-model.h"
 #include "ns3/log.h"
 #include "ns3/propagation-delay-model.h"
@@ -16,7 +17,11 @@
 
 // Include headers of classes to test
 #include "ns3/class-a-end-device-lorawan-mac.h"
+#include "ns3/lora-net-device.h"
+#include "ns3/lora-radio-energy-model-helper.h"
+#include "ns3/lora-utils.h"
 #include "ns3/lorawan-mac-helper.h"
+#include "ns3/periodic-sender.h"
 #include "ns3/simple-end-device-lora-phy.h"
 #include "ns3/simple-gateway-lora-phy.h"
 
@@ -3227,6 +3232,762 @@ RetransmissionTest::DoRun()
 /**
  * @ingroup lorawan
  *
+ * It tests that LoRa device correctly turning OFF on energy depletion
+ */
+class EnergyDepletionTest : public TestCase
+{
+    using State = EndDeviceLoraPhy::State; //!< PHY state
+
+  public:
+    EnergyDepletionTest();           //!< Default constructor
+    ~EnergyDepletionTest() override; //!< Destructor
+
+    /**
+     * Reset device for new sub test case.
+     *
+     * @param energyJ Initial battery energy in Joule
+     * @param batteryTh Battery depletion threshold (0-1 percentage)
+     * @param rxTime (optional) Schedule a PHY RX at provided time > 0
+     */
+    void Reset(double energyJ, double batteryTh, Time rxTime = Time());
+
+  private:
+    /**
+     * Callback for tracing changes in the LoRa PHY state
+     *
+     * @param prev old PHY state
+     * @param curr new PHY state
+     */
+    void OnEndDeviceStateChange(State prev, State curr);
+
+    /**
+     * Callback for tracing a device PHY's energy model energy consumption
+     *
+     * @param prev old value of total energy consumption in Joules
+     * @param curr new value of total energy consumption in Joules
+     */
+    void OnTotalEnergyConsumptionChange(double prev, double curr);
+
+    void DoRun() override;
+
+    Ptr<Node> m_node; //!< LoRaWAN end device node used in tests
+
+    std::vector<State> m_expectedStates; //!< States the PHY must go through
+
+    double m_totalEnergyConsumption;  //!< Track PHY energy consumption in Joules
+    size_t m_currentDeviceStateIndex; //!< Track current PHY state of the device
+};
+
+EnergyDepletionTest::EnergyDepletionTest()
+    : TestCase("Test the energy depletion of a LoRaWAN device")
+{
+}
+
+EnergyDepletionTest::~EnergyDepletionTest()
+{
+    m_node = nullptr;
+}
+
+void
+EnergyDepletionTest::Reset(double energyJ, double batteryTh, Time rxTime)
+{
+    // Reset simulation engine and tracing
+    Simulator::Destroy();
+    m_currentDeviceStateIndex = 0;
+    m_totalEnergyConsumption = 0;
+
+    // Configure LoRaWAN device
+    m_node = CreateObject<Node>();
+    m_node->AggregateObject(CreateObject<ConstantPositionMobilityModel>());
+    auto dev = CreateObject<LoraNetDevice>();
+    auto phy = CreateObject<SimpleEndDeviceLoraPhy>();
+    phy->SetChannel(CreateObject<LoraChannel>());
+    phy->SetDevice(dev);
+    dev->SetPhy(phy);
+    LorawanMacHelper macHelper;
+    macHelper.SetRegion(LorawanMacHelper::EU);
+    macHelper.SetDeviceType(LorawanMacHelper::ED_A);
+    auto mac = DynamicCast<ClassAEndDeviceLorawanMac>(macHelper.Install(m_node, dev));
+    mac->SetPhy(phy);
+    dev->SetMac(mac);
+    m_node->AddDevice(dev);
+    auto app = CreateObject<PeriodicSender>();
+    app->SetInterval(Seconds(1200));
+    app->SetInitialDelay(Time());
+    app->SetPacketSize(0);
+    app->SetNode(m_node);
+    m_node->AddApplication(app);
+
+    // Configure and install energy source model on device
+    BasicEnergySourceHelper basicSourceHelper;
+    basicSourceHelper.Set("BasicEnergySourceInitialEnergyJ", DoubleValue(energyJ));
+    basicSourceHelper.Set("BasicEnergySupplyVoltageV", DoubleValue(3.3));
+    basicSourceHelper.Set("BasicEnergyLowBatteryThreshold", DoubleValue(batteryTh));
+    basicSourceHelper.Set("PeriodicEnergyUpdateInterval", TimeValue(Time::Max()));
+    auto source = basicSourceHelper.Install(m_node).Get(0);
+
+    // Configure and install energy consumption model on device
+    LoraRadioEnergyModelHelper radioEnergyHelper;
+    radioEnergyHelper.Set("SleepCurrentA", DoubleValue(0.1e-6));
+    radioEnergyHelper.Set("StandbyCurrentA", DoubleValue(1.4e-3));
+    radioEnergyHelper.Set("RxCurrentA", DoubleValue(10.8e-3));
+    radioEnergyHelper.SetTxCurrentModel("ns3::LinearLoraTxCurrentModel",
+                                        "Eta",
+                                        DoubleValue(0.452750),
+                                        "Voltage",
+                                        DoubleValue(3.3),
+                                        "BaseCurrent",
+                                        DoubleValue(0.014646));
+    auto model = radioEnergyHelper.Install(dev, source).Get(0);
+
+    if (rxTime.IsStrictlyPositive())
+    {
+        // Force uplinks on 1st channel for deterministic RX1 params
+        const auto channels = mac->GetLogicalLoraChannelHelper()->GetRawChannelArray();
+        channels.at(1)->DisableForUplink();
+        channels.at(2)->DisableForUplink();
+
+        const auto rx1Frequency = channels.at(0)->GetFrequency();
+        const auto rx2Frequency = mac->GetSecondReceiveWindowFrequency();
+
+        auto rxPkt = Create<Packet>(0); // empty lorawan packet
+        LoraFrameHeader fHdr;
+        fHdr.SetAsDownlink();
+        rxPkt->AddHeader(fHdr);
+        LorawanMacHeader mHdr;
+        mHdr.SetFType(LorawanMacHeader::UNCONFIRMED_DATA_DOWN);
+        rxPkt->AddHeader(mHdr);
+        rxPkt->AddPaddingAtEnd(4); // MIC
+
+        // Schedule downlink reception
+        auto params = LoraTxParameters();
+        params.spreadingFactor = 12;
+        params.lowDataRateOptimize = true;
+        const auto pktToA = LoraPhy::GetTimeOnAir(rxPkt->GetSize(), params);
+        Simulator::ScheduleWithContext(m_node->GetId(),
+                                       rxTime,
+                                       &SimpleEndDeviceLoraPhy::StartReceive,
+                                       phy,
+                                       rxPkt,
+                                       (rxTime < pktToA + Seconds(2)) ? rx1Frequency : rx2Frequency,
+                                       IQPolarity::DOWN,
+                                       params.spreadingFactor,
+                                       -100,
+                                       pktToA);
+    }
+
+    // Connect trace sources
+    phy->TraceConnectWithoutContext(
+        "EndDeviceState",
+        MakeCallback(&EnergyDepletionTest::OnEndDeviceStateChange, this));
+    model->TraceConnectWithoutContext(
+        "TotalEnergyConsumption",
+        MakeCallback(&EnergyDepletionTest::OnTotalEnergyConsumptionChange, this));
+
+    // Set maximum simulation time
+    Simulator::Stop(Seconds(1300));
+}
+
+void
+EnergyDepletionTest::OnTotalEnergyConsumptionChange(double prev, double curr)
+{
+    m_totalEnergyConsumption = curr;
+}
+
+void
+EnergyDepletionTest::OnEndDeviceStateChange(State old, State curr)
+{
+    NS_TEST_EXPECT_MSG_LT(m_currentDeviceStateIndex,
+                          m_expectedStates.size() - 1,
+                          "Too many state transitions");
+    NS_TEST_EXPECT_MSG_EQ(old,
+                          m_expectedStates.at(m_currentDeviceStateIndex),
+                          "Unexpected previous state after transition");
+    NS_TEST_EXPECT_MSG_EQ(curr,
+                          m_expectedStates.at(m_currentDeviceStateIndex + 1),
+                          "Unexpected current state after transition");
+    m_currentDeviceStateIndex++;
+}
+
+void
+EnergyDepletionTest::DoRun()
+{
+    NS_LOG_DEBUG("EnergyDepletionTest");
+
+    /* Pre-compute expected test values */
+
+    // LoRaWAN defaults
+    auto params = LoraTxParameters();
+    params.spreadingFactor = 12;
+    params.lowDataRateOptimize = true;
+    const double txPowerDbm = 14;
+    const uint8_t rxWinSymN = 8;
+
+    const auto pktInterval = Seconds(1200);
+    const uint32_t phyPayloadLen = 13; // empty lorawan packet
+    const auto pktToA = LoraPhy::GetTimeOnAir(phyPayloadLen, params);
+
+    // Energy model parameters
+    const double voltageV = 3.3;
+    const double txEta = 0.452750;
+    const double txBaseCurrentA = 0.014646;
+    const double sleepCurrentA = 0.1e-6;
+    const double rxCurrentA = 10.8e-3;
+
+    /// @see LinearLoraTxCurrentModel
+    const double txCurrentA = DbmToW(txPowerDbm) / (voltageV * txEta) + txBaseCurrentA;
+    const double txEnergy = txCurrentA * voltageV * pktToA.GetSeconds();
+
+    const auto rxWinTime = rxWinSymN * LoraPhy::GetTSym(params.spreadingFactor, params.bandwidthHz);
+    const double rxWinEnergy = rxCurrentA * voltageV * rxWinTime.GetSeconds();
+    const double rxEnergy = rxCurrentA * voltageV * pktToA.GetSeconds();
+
+    // between TX and RX1
+    const auto sleepTime1 = Seconds(1);
+    const double sleepEnergy1 = sleepCurrentA * voltageV * sleepTime1.GetSeconds();
+    // between RX1 and RX2
+    const auto sleepTime2 = Seconds(1) - rxWinTime;
+    const double sleepEnergy2 = sleepCurrentA * voltageV * sleepTime2.GetSeconds();
+    // between RX in RX1 and next TX
+    const auto sleepTime3 = pktInterval - pktToA - Seconds(1) - .5 * rxWinTime - pktToA;
+    const double sleepEnergy3 = sleepCurrentA * voltageV * sleepTime3.GetSeconds();
+    // between RX in RX2 and next TX
+    const auto sleepTime4 = pktInterval - pktToA - Seconds(2) - .5 * rxWinTime - pktToA;
+    const double sleepEnergy4 = sleepCurrentA * voltageV * sleepTime4.GetSeconds();
+    // between RX2 (no RX) and next TX
+    const auto sleepTime5 = pktInterval - pktToA - Seconds(2) - rxWinTime;
+    const double sleepEnergy5 = sleepCurrentA * voltageV * sleepTime3.GetSeconds();
+
+    static constexpr auto ENERGY_DEPLETION_SCHEDULING_TOLERANCE_J =
+        LoraRadioEnergyModel::ENERGY_EPSILON_J;
+
+    // Die during TX
+    {
+        const double initialEnergy = txEnergy / 2;
+        const double lowBatteryTh = .1 * txEnergy / initialEnergy; // anything works
+        m_expectedStates = {
+            State::STANDBY,
+            State::SLEEP,
+            State::TX,
+            State::OFF,
+        };
+        Reset(initialEnergy, lowBatteryTh);
+        Simulator::Run();
+        NS_TEST_EXPECT_MSG_EQ(m_currentDeviceStateIndex,
+                              m_expectedStates.size() - 1,
+                              "Unexpected number of state transitions");
+        NS_TEST_EXPECT_MSG_LT(initialEnergy - m_totalEnergyConsumption,
+                              ENERGY_DEPLETION_SCHEDULING_TOLERANCE_J,
+                              "Unexpected energy consumption");
+    }
+
+    // Low battery detected at TX end
+    {
+        const double initialEnergy = txEnergy + sleepEnergy1;
+        const double lowBatteryTh = (txEnergy / 2 + sleepEnergy1) / initialEnergy;
+        m_expectedStates = {
+            State::STANDBY,
+            State::SLEEP,
+            State::TX,
+            State::STANDBY,
+            State::OFF,
+        };
+        Reset(initialEnergy, lowBatteryTh);
+        Simulator::Run();
+        NS_TEST_EXPECT_MSG_EQ(m_currentDeviceStateIndex,
+                              m_expectedStates.size() - 1,
+                              "Unexpected number of state transitions");
+        NS_TEST_EXPECT_MSG_GT_OR_EQ(m_totalEnergyConsumption,
+                                    initialEnergy * (1 - lowBatteryTh),
+                                    "Unexpected energy consumption");
+    }
+
+    // Die during SLEEP between TX and RX1
+    {
+        const double initialEnergy = txEnergy + sleepEnergy1 / 2;
+        const double lowBatteryTh = .1 * sleepEnergy1 / initialEnergy;
+        m_expectedStates = {
+            State::STANDBY,
+            State::SLEEP,
+            State::TX,
+            State::STANDBY,
+            State::SLEEP,
+            State::OFF,
+        };
+        Reset(initialEnergy, lowBatteryTh);
+        Simulator::Run();
+        NS_TEST_EXPECT_MSG_EQ(m_currentDeviceStateIndex,
+                              m_expectedStates.size() - 1,
+                              "Unexpected number of state transitions");
+        NS_TEST_EXPECT_MSG_LT(initialEnergy - m_totalEnergyConsumption,
+                              ENERGY_DEPLETION_SCHEDULING_TOLERANCE_J,
+                              "Unexpected energy consumption");
+    }
+
+    // Low battery detected at RX1 start
+    {
+        const double initialEnergy = txEnergy + sleepEnergy1 + rxWinEnergy;
+        const double lowBatteryTh = (sleepEnergy1 / 2 + rxWinEnergy) / initialEnergy;
+        m_expectedStates = {
+            State::STANDBY,
+            State::SLEEP,
+            State::TX,
+            State::STANDBY,
+            State::SLEEP,
+            State::RX_ENABLED,
+            State::OFF,
+        };
+        Reset(initialEnergy, lowBatteryTh);
+        Simulator::Run();
+        NS_TEST_EXPECT_MSG_EQ(m_currentDeviceStateIndex,
+                              m_expectedStates.size() - 1,
+                              "Unexpected number of state transitions");
+        NS_TEST_EXPECT_MSG_GT_OR_EQ(m_totalEnergyConsumption,
+                                    initialEnergy * (1 - lowBatteryTh),
+                                    "Unexpected energy consumption");
+    }
+
+    // Die during RX1
+    {
+        const double initialEnergy = txEnergy + sleepEnergy1 + rxWinEnergy / 2;
+        const double lowBatteryTh = .1 * rxWinEnergy / initialEnergy;
+        m_expectedStates = {
+            State::STANDBY,
+            State::SLEEP,
+            State::TX,
+            State::STANDBY,
+            State::SLEEP,
+            State::RX_ENABLED,
+            State::OFF,
+        };
+        Reset(initialEnergy, lowBatteryTh);
+        Simulator::Run();
+        NS_TEST_EXPECT_MSG_EQ(m_currentDeviceStateIndex,
+                              m_expectedStates.size() - 1,
+                              "Unexpected number of state transitions");
+        NS_TEST_EXPECT_MSG_LT(initialEnergy - m_totalEnergyConsumption,
+                              ENERGY_DEPLETION_SCHEDULING_TOLERANCE_J,
+                              "Unexpected energy consumption");
+    }
+
+    // Low battery detected upon preamble lock in RX1
+    {
+        const double initialEnergy = txEnergy + sleepEnergy1 + rxWinEnergy;
+        const double lowBatteryTh = (rxWinEnergy / 2) / initialEnergy;
+        const auto rxDelay = pktToA + Seconds(1) + .75 * rxWinTime;
+        m_expectedStates = {
+            State::STANDBY,
+            State::SLEEP,
+            State::TX,
+            State::STANDBY,
+            State::SLEEP,
+            State::RX_ENABLED,
+            State::RX_ACTIVE,
+            State::OFF,
+        };
+        Reset(initialEnergy, lowBatteryTh, rxDelay);
+        Simulator::Run();
+        NS_TEST_EXPECT_MSG_EQ(m_currentDeviceStateIndex,
+                              m_expectedStates.size() - 1,
+                              "Unexpected number of state transitions");
+        NS_TEST_EXPECT_MSG_GT_OR_EQ(m_totalEnergyConsumption,
+                                    initialEnergy * (1 - lowBatteryTh),
+                                    "Unexpected energy consumption");
+    }
+
+    // Die during reception started in RX1
+    {
+        const double initialEnergy = txEnergy + sleepEnergy1 + .5 * rxWinEnergy + rxEnergy / 2;
+        const double lowBatteryTh = .1 * rxEnergy / initialEnergy;
+        const auto rxDelay = pktToA + Seconds(1) + .5 * rxWinTime;
+        m_expectedStates = {
+            State::STANDBY,
+            State::SLEEP,
+            State::TX,
+            State::STANDBY,
+            State::SLEEP,
+            State::RX_ENABLED,
+            State::RX_ACTIVE,
+            State::OFF,
+        };
+        Reset(initialEnergy, lowBatteryTh, rxDelay);
+        Simulator::Run();
+        NS_TEST_EXPECT_MSG_EQ(m_currentDeviceStateIndex,
+                              m_expectedStates.size() - 1,
+                              "Unexpected number of state transitions");
+        NS_TEST_EXPECT_MSG_LT(initialEnergy - m_totalEnergyConsumption,
+                              ENERGY_DEPLETION_SCHEDULING_TOLERANCE_J,
+                              "Unexpected energy consumption");
+    }
+
+    // Low battery detected on RX termination (RX started in RX1)
+    {
+        const double initialEnergy =
+            txEnergy + sleepEnergy1 + .5 * rxWinEnergy + rxEnergy + sleepEnergy3;
+        const double lowBatteryTh = (rxEnergy / 2 + sleepEnergy3) / initialEnergy;
+        const auto rxDelay = pktToA + Seconds(1) + .5 * rxWinTime;
+        m_expectedStates = {
+            State::STANDBY,
+            State::SLEEP,
+            State::TX,
+            State::STANDBY,
+            State::SLEEP,
+            State::RX_ENABLED,
+            State::RX_ACTIVE,
+            State::STANDBY,
+            State::OFF,
+        };
+        Reset(initialEnergy, lowBatteryTh, rxDelay);
+        Simulator::Run();
+        NS_TEST_EXPECT_MSG_EQ(m_currentDeviceStateIndex,
+                              m_expectedStates.size() - 1,
+                              "Unexpected number of state transitions");
+        NS_TEST_EXPECT_MSG_GT_OR_EQ(m_totalEnergyConsumption,
+                                    initialEnergy * (1 - lowBatteryTh),
+                                    "Unexpected energy consumption");
+    }
+
+    // Die during SLEEP after RX in RX1
+    {
+        const double initialEnergy =
+            txEnergy + sleepEnergy1 + .5 * rxWinEnergy + rxEnergy + sleepEnergy3 / 2;
+        const double lowBatteryTh = .1 * sleepEnergy3 / initialEnergy;
+        const auto rxDelay = pktToA + Seconds(1) + .5 * rxWinTime;
+        m_expectedStates = {
+            State::STANDBY,
+            State::SLEEP,
+            State::TX,
+            State::STANDBY,
+            State::SLEEP,
+            State::RX_ENABLED,
+            State::RX_ACTIVE,
+            State::STANDBY,
+            State::SLEEP,
+            State::OFF,
+        };
+        Reset(initialEnergy, lowBatteryTh, rxDelay);
+        Simulator::Run();
+        NS_TEST_EXPECT_MSG_EQ(m_currentDeviceStateIndex,
+                              m_expectedStates.size() - 1,
+                              "Unexpected number of state transitions");
+        NS_TEST_EXPECT_MSG_LT(initialEnergy - m_totalEnergyConsumption,
+                              ENERGY_DEPLETION_SCHEDULING_TOLERANCE_J,
+                              "Unexpected energy consumption");
+    }
+
+    // Low battery detected at RX1 end (no RX)
+    {
+        const double initialEnergy = txEnergy + sleepEnergy1 + rxWinEnergy + sleepEnergy2;
+        const double lowBatteryTh = (rxWinEnergy / 2 + sleepEnergy2) / initialEnergy;
+        m_expectedStates = {
+            State::STANDBY,
+            State::SLEEP,
+            State::TX,
+            State::STANDBY,
+            State::SLEEP,
+            State::RX_ENABLED,
+            State::STANDBY,
+            State::OFF,
+        };
+        Reset(initialEnergy, lowBatteryTh);
+        Simulator::Run();
+        NS_TEST_EXPECT_MSG_EQ(m_currentDeviceStateIndex,
+                              m_expectedStates.size() - 1,
+                              "Unexpected number of state transitions");
+        NS_TEST_EXPECT_MSG_GT_OR_EQ(m_totalEnergyConsumption,
+                                    initialEnergy * (1 - lowBatteryTh),
+                                    "Unexpected energy consumption");
+    }
+
+    // Die during SLEEP between RX1 and RX2
+    {
+        const double initialEnergy = txEnergy + sleepEnergy1 + rxWinEnergy + sleepEnergy2 / 2;
+        const double lowBatteryTh = .1 * sleepEnergy2 / initialEnergy;
+        m_expectedStates = {
+            State::STANDBY,
+            State::SLEEP,
+            State::TX,
+            State::STANDBY,
+            State::SLEEP,
+            State::RX_ENABLED,
+            State::STANDBY,
+            State::SLEEP,
+            State::OFF,
+        };
+        Reset(initialEnergy, lowBatteryTh);
+        Simulator::Run();
+        NS_TEST_EXPECT_MSG_EQ(m_currentDeviceStateIndex,
+                              m_expectedStates.size() - 1,
+                              "Unexpected number of state transitions");
+        NS_TEST_EXPECT_MSG_LT(initialEnergy - m_totalEnergyConsumption,
+                              ENERGY_DEPLETION_SCHEDULING_TOLERANCE_J,
+                              "Unexpected energy consumption");
+    }
+
+    // Low battery detected at RX2 start
+    {
+        const double initialEnergy =
+            txEnergy + sleepEnergy1 + rxWinEnergy + sleepEnergy2 + rxWinEnergy;
+        const double lowBatteryTh = (sleepEnergy2 / 2 + rxWinEnergy) / initialEnergy;
+        m_expectedStates = {
+            State::STANDBY,
+            State::SLEEP,
+            State::TX,
+            State::STANDBY,
+            State::SLEEP,
+            State::RX_ENABLED,
+            State::STANDBY,
+            State::SLEEP,
+            State::RX_ENABLED,
+            State::OFF,
+        };
+        Reset(initialEnergy, lowBatteryTh);
+        Simulator::Run();
+        NS_TEST_EXPECT_MSG_EQ(m_currentDeviceStateIndex,
+                              m_expectedStates.size() - 1,
+                              "Unexpected number of state transitions");
+        NS_TEST_EXPECT_MSG_GT_OR_EQ(m_totalEnergyConsumption,
+                                    initialEnergy * (1 - lowBatteryTh),
+                                    "Unexpected energy consumption");
+    }
+
+    // Low battery detected upon preamble lock in RX2
+    {
+        const double initialEnergy =
+            txEnergy + sleepEnergy1 + rxWinEnergy + sleepEnergy2 + rxWinEnergy;
+        const double lowBatteryTh = (rxWinEnergy / 2) / initialEnergy;
+        const auto rxDelay = pktToA + Seconds(2) + .75 * rxWinTime;
+        m_expectedStates = {
+            State::STANDBY,
+            State::SLEEP,
+            State::TX,
+            State::STANDBY,
+            State::SLEEP,
+            State::RX_ENABLED,
+            State::STANDBY,
+            State::SLEEP,
+            State::RX_ENABLED,
+            State::RX_ACTIVE,
+            State::OFF,
+        };
+        Reset(initialEnergy, lowBatteryTh, rxDelay);
+        Simulator::Run();
+        NS_TEST_EXPECT_MSG_EQ(m_currentDeviceStateIndex,
+                              m_expectedStates.size() - 1,
+                              "Unexpected number of state transitions");
+        NS_TEST_EXPECT_MSG_GT_OR_EQ(m_totalEnergyConsumption,
+                                    initialEnergy * (1 - lowBatteryTh),
+                                    "Unexpected energy consumption");
+    }
+
+    // Die during reception started in RX2
+    {
+        const double initialEnergy =
+            txEnergy + sleepEnergy1 + rxWinEnergy + sleepEnergy2 + .5 * rxWinEnergy + rxEnergy / 2;
+        const double lowBatteryTh = .1 * rxEnergy / initialEnergy;
+        const auto rxDelay = pktToA + Seconds(2) + .5 * rxWinTime;
+        m_expectedStates = {
+            State::STANDBY,
+            State::SLEEP,
+            State::TX,
+            State::STANDBY,
+            State::SLEEP,
+            State::RX_ENABLED,
+            State::STANDBY,
+            State::SLEEP,
+            State::RX_ENABLED,
+            State::RX_ACTIVE,
+            State::OFF,
+        };
+        Reset(initialEnergy, lowBatteryTh, rxDelay);
+        Simulator::Run();
+        NS_TEST_EXPECT_MSG_EQ(m_currentDeviceStateIndex,
+                              m_expectedStates.size() - 1,
+                              "Unexpected number of state transitions");
+        NS_TEST_EXPECT_MSG_LT(initialEnergy - m_totalEnergyConsumption,
+                              ENERGY_DEPLETION_SCHEDULING_TOLERANCE_J,
+                              "Unexpected energy consumption");
+    }
+
+    // Low battery detected on RX termination (RX started in RX2)
+    {
+        const double initialEnergy = txEnergy + sleepEnergy1 + rxWinEnergy + sleepEnergy2 +
+                                     .5 * rxWinEnergy + rxEnergy + sleepEnergy4;
+        const double lowBatteryTh = (rxEnergy / 2 + sleepEnergy4) / initialEnergy;
+        const auto rxDelay = pktToA + Seconds(2) + .5 * rxWinTime;
+        m_expectedStates = {
+            State::STANDBY,
+            State::SLEEP,
+            State::TX,
+            State::STANDBY,
+            State::SLEEP,
+            State::RX_ENABLED,
+            State::STANDBY,
+            State::SLEEP,
+            State::RX_ENABLED,
+            State::RX_ACTIVE,
+            State::STANDBY,
+            State::OFF,
+        };
+        Reset(initialEnergy, lowBatteryTh, rxDelay);
+        Simulator::Run();
+        NS_TEST_EXPECT_MSG_EQ(m_currentDeviceStateIndex,
+                              m_expectedStates.size() - 1,
+                              "Unexpected number of state transitions");
+        NS_TEST_EXPECT_MSG_GT_OR_EQ(m_totalEnergyConsumption,
+                                    initialEnergy * (1 - lowBatteryTh),
+                                    "Unexpected energy consumption");
+    }
+
+    // Die during SLEEP after RX in RX2
+    {
+        const double initialEnergy = txEnergy + sleepEnergy1 + rxWinEnergy + sleepEnergy2 +
+                                     .5 * rxWinEnergy + rxEnergy + sleepEnergy4 / 2;
+        const double lowBatteryTh = .1 * sleepEnergy4 / initialEnergy;
+        const auto rxDelay = pktToA + Seconds(2) + .5 * rxWinTime;
+        m_expectedStates = {
+            State::STANDBY,
+            State::SLEEP,
+            State::TX,
+            State::STANDBY,
+            State::SLEEP,
+            State::RX_ENABLED,
+            State::STANDBY,
+            State::SLEEP,
+            State::RX_ENABLED,
+            State::RX_ACTIVE,
+            State::STANDBY,
+            State::SLEEP,
+            State::OFF,
+        };
+        Reset(initialEnergy, lowBatteryTh, rxDelay);
+        Simulator::Run();
+        NS_TEST_EXPECT_MSG_EQ(m_currentDeviceStateIndex,
+                              m_expectedStates.size() - 1,
+                              "Unexpected number of state transitions");
+        NS_TEST_EXPECT_MSG_LT(initialEnergy - m_totalEnergyConsumption,
+                              ENERGY_DEPLETION_SCHEDULING_TOLERANCE_J,
+                              "Unexpected energy consumption");
+    }
+
+    // Die during RX2 (no RX)
+    {
+        const double initialEnergy =
+            txEnergy + sleepEnergy1 + rxWinEnergy + sleepEnergy2 + rxWinEnergy / 2;
+        const double lowBatteryTh = .1 * rxWinEnergy / initialEnergy;
+        m_expectedStates = {
+            State::STANDBY,
+            State::SLEEP,
+            State::TX,
+            State::STANDBY,
+            State::SLEEP,
+            State::RX_ENABLED,
+            State::STANDBY,
+            State::SLEEP,
+            State::RX_ENABLED,
+            State::OFF,
+        };
+        Reset(initialEnergy, lowBatteryTh);
+        Simulator::Run();
+        NS_TEST_EXPECT_MSG_EQ(m_currentDeviceStateIndex,
+                              m_expectedStates.size() - 1,
+                              "Unexpected number of state transitions");
+        NS_TEST_EXPECT_MSG_LT(initialEnergy - m_totalEnergyConsumption,
+                              ENERGY_DEPLETION_SCHEDULING_TOLERANCE_J,
+                              "Unexpected energy consumption");
+    }
+
+    // Low battery detected at RX2 end
+    {
+        const double initialEnergy =
+            txEnergy + sleepEnergy1 + rxWinEnergy + sleepEnergy2 + rxWinEnergy + sleepEnergy5;
+        const double lowBatteryTh = (rxWinEnergy / 2 + sleepEnergy5) / initialEnergy;
+        m_expectedStates = {
+            State::STANDBY,
+            State::SLEEP,
+            State::TX,
+            State::STANDBY,
+            State::SLEEP,
+            State::RX_ENABLED,
+            State::STANDBY,
+            State::SLEEP,
+            State::RX_ENABLED,
+            State::STANDBY,
+            State::OFF,
+        };
+        Reset(initialEnergy, lowBatteryTh);
+        Simulator::Run();
+        NS_TEST_EXPECT_MSG_EQ(m_currentDeviceStateIndex,
+                              m_expectedStates.size() - 1,
+                              "Unexpected number of state transitions");
+        NS_TEST_EXPECT_MSG_GT_OR_EQ(m_totalEnergyConsumption,
+                                    initialEnergy * (1 - lowBatteryTh),
+                                    "Unexpected energy consumption");
+    }
+
+    // Die during SLEEP
+    {
+        const double initialEnergy =
+            txEnergy + sleepEnergy1 + rxWinEnergy + sleepEnergy2 + rxWinEnergy + sleepEnergy5 / 2;
+        const double lowBatteryTh = .1 * sleepEnergy5 / initialEnergy;
+        m_expectedStates = {
+            State::STANDBY,
+            State::SLEEP,
+            State::TX,
+            State::STANDBY,
+            State::SLEEP,
+            State::RX_ENABLED,
+            State::STANDBY,
+            State::SLEEP,
+            State::RX_ENABLED,
+            State::STANDBY,
+            State::SLEEP,
+            State::OFF,
+        };
+        Reset(initialEnergy, lowBatteryTh);
+        Simulator::Run();
+        NS_TEST_EXPECT_MSG_EQ(m_currentDeviceStateIndex,
+                              m_expectedStates.size() - 1,
+                              "Unexpected number of state transitions");
+        NS_TEST_EXPECT_MSG_LT(initialEnergy - m_totalEnergyConsumption,
+                              ENERGY_DEPLETION_SCHEDULING_TOLERANCE_J,
+                              "Unexpected energy consumption");
+    }
+
+    // Low battery detected at TX start
+    {
+        const double initialEnergy = txEnergy + sleepEnergy1 + rxWinEnergy + sleepEnergy2 +
+                                     rxWinEnergy + sleepEnergy5 + .1 * txEnergy;
+        const double lowBatteryTh = (sleepEnergy5 / 2 + .1 * txEnergy) / initialEnergy;
+        m_expectedStates = {
+            State::STANDBY,
+            State::SLEEP,
+            State::TX,
+            State::STANDBY,
+            State::SLEEP,
+            State::RX_ENABLED,
+            State::STANDBY,
+            State::SLEEP,
+            State::RX_ENABLED,
+            State::STANDBY,
+            State::SLEEP,
+            State::TX,
+            State::OFF,
+        };
+        Reset(initialEnergy, lowBatteryTh);
+        Simulator::Run();
+        NS_TEST_EXPECT_MSG_EQ(m_currentDeviceStateIndex,
+                              m_expectedStates.size() - 1,
+                              "Unexpected number of state transitions");
+        NS_TEST_EXPECT_MSG_GT_OR_EQ(m_totalEnergyConsumption,
+                                    initialEnergy * (1 - lowBatteryTh),
+                                    "Unexpected energy consumption");
+    }
+}
+
+/**
+ * @ingroup lorawan
+ *
  * The TestSuite class names the TestSuite, identifies what type of TestSuite, and enables the
  * TestCases to be run. Typically, only the constructor for this class must be defined
  */
@@ -3248,6 +4009,8 @@ LorawanTestSuite::LorawanTestSuite()
     // LogComponentEnable("LoraPhy", LOG_LEVEL_DEBUG);
     // LogComponentEnable("LoraChannel", LOG_LEVEL_DEBUG);
     // LogComponentEnable("LoraFrameHeader", LOG_LEVEL_DEBUG);
+    // LogComponentEnable("BasicEnergySource", LOG_LEVEL_DEBUG);
+    // LogComponentEnable("LoraRadioEnergyModel", LOG_LEVEL_DEBUG);
     // LogComponentEnableAll(LOG_PREFIX_FUNC);
     // LogComponentEnableAll(LOG_PREFIX_NODE);
     // LogComponentEnableAll(LOG_PREFIX_TIME);
@@ -3262,6 +4025,7 @@ LorawanTestSuite::LorawanTestSuite()
     AddTestCase(new MacCommandTest, Duration::QUICK);
     AddTestCase(new AdrBackoffTest, Duration::QUICK);
     AddTestCase(new RetransmissionTest, Duration::QUICK);
+    AddTestCase(new EnergyDepletionTest, Duration::QUICK);
 }
 
 // Do not forget to allocate an instance of this TestSuite

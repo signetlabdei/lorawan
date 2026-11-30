@@ -29,12 +29,13 @@ LoraTag::GetInstanceTypeId() const
     return GetTypeId();
 }
 
-LoraTag::LoraTag(uint8_t sf, uint8_t destroyedBy)
-    : m_sf(sf),
-      m_destroyedBy(destroyedBy),
+LoraTag::LoraTag()
+    : m_sf(0),
+      m_destroyedBy(0),
       m_receivePower(0),
       m_dataRate(0),
-      m_frequencyHz(0)
+      m_frequencyHz(0),
+      m_txCrcError(false)
 {
 }
 
@@ -46,8 +47,8 @@ uint32_t
 LoraTag::GetSerializedSize() const
 {
     // Each datum about a spreading factor is 1 byte + receivePower (the size of a double) +
-    // frequency (4 bytes)
-    return 3 + sizeof(double) + 4;
+    // frequency (4 bytes) + CRC bool in 1 additional byte
+    return 3 + sizeof(double) + 4 + 1;
 }
 
 void
@@ -58,6 +59,7 @@ LoraTag::Serialize(TagBuffer i) const
     i.WriteDouble(m_receivePower);
     i.WriteU8(m_dataRate);
     i.WriteU32(m_frequencyHz);
+    i.WriteU8(m_txCrcError);
 }
 
 void
@@ -68,12 +70,15 @@ LoraTag::Deserialize(TagBuffer i)
     m_receivePower = i.ReadDouble();
     m_dataRate = i.ReadU8();
     m_frequencyHz = i.ReadU32();
+    m_txCrcError = i.ReadU8();
 }
 
 void
 LoraTag::Print(std::ostream& os) const
 {
-    os << m_sf << " " << m_destroyedBy << " " << m_receivePower << " " << m_dataRate;
+    os << "sf=" << (unsigned)m_sf << ", destroyedBy=" << (unsigned)m_destroyedBy
+       << ", receivePower=" << m_receivePower << "dBm, dataRate=" << (unsigned)m_dataRate
+       << ", frequencyHz=" << m_frequencyHz << "Hz, txCrcError=" << m_txCrcError;
 }
 
 uint8_t
@@ -122,6 +127,18 @@ uint32_t
 LoraTag::GetFrequency() const
 {
     return m_frequencyHz;
+}
+
+bool
+LoraTag::GetTxCrcError() const
+{
+    return m_txCrcError;
+}
+
+void
+LoraTag::SetTxCrcError(bool txCrcError)
+{
+    m_txCrcError = txCrcError;
 }
 
 uint8_t

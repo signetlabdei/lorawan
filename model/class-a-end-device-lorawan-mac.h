@@ -120,7 +120,7 @@ class ClassAEndDeviceLorawanMac : public EndDeviceLorawanMac
 
     EventId m_secondReceiveWindow; //!< The event of the second receive window opening, used
                                    //!< to cancel the second window in case the first one is
-                                   //!< successful.
+                                   //!< successful or if the PHY device turns OFF.
 
     // Reception window parameters
 

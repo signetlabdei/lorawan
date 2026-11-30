@@ -8,6 +8,8 @@
 
 #include "end-device-lora-phy.h"
 
+#include "lora-radio-energy-model.h"
+
 #include "ns3/log.h"
 #include "ns3/simulator.h"
 
@@ -53,7 +55,8 @@ EndDeviceLoraPhy::GetTypeId()
 }
 
 EndDeviceLoraPhy::EndDeviceLoraPhy()
-    : m_state(State::STANDBY) // Default from SX1272/73 datasheet (Rev. 4, Jan. 2019)
+    : m_tracedPacket(nullptr),
+      m_state(State::STANDBY) // Default from SX1272/73 datasheet (Rev. 4, Jan. 2019)
 {
     NS_LOG_FUNCTION(this);
 }
@@ -118,6 +121,39 @@ EndDeviceLoraPhy::ReceiveSingle(uint32_t frequencyHz,
 }
 
 void
+EndDeviceLoraPhy::SetOffMode()
+{
+    NS_LOG_FUNCTION(this);
+    if (m_endTxEvent.IsPending())
+    {
+        NS_LOG_DEBUG("Device turned OFF during transmission!");
+        m_endTxEvent.Cancel();
+        m_stopSending(m_tracedPacket);
+        m_tracedPacket = nullptr;
+    }
+    m_rxTimeoutEvent.Cancel();
+    if (m_endRxEvent.IsPending())
+    {
+        NS_LOG_DEBUG("Device turned OFF during reception!");
+        m_endRxEvent.Cancel();
+        m_phyRxEndTrace(m_tracedPacket);
+        m_tracedPacket = nullptr;
+    }
+    SwitchToOff();
+    m_regs = {0};
+}
+
+void
+EndDeviceLoraPhy::ResumeFromOff()
+{
+    NS_LOG_FUNCTION(this);
+    m_regs = EndDeviceLoraRegisters();
+    NS_ASSERT_MSG(m_state == State::OFF,
+                  "Unexpected m_state=" << m_state << " before automatic STANDBY transition");
+    SwitchToStandBy();
+}
+
+void
 EndDeviceLoraPhy::RegisterListener(const std::shared_ptr<EndDeviceLoraPhyListener>& listener)
 {
     m_listeners.emplace_back(listener);
@@ -129,6 +165,12 @@ EndDeviceLoraPhy::UnregisterListener(const std::shared_ptr<EndDeviceLoraPhyListe
     m_listeners.remove_if([&listener](auto&& weakPtr) { return weakPtr.lock() == listener; });
 }
 
+void
+EndDeviceLoraPhy::SetLoraRadioEnergyModel(const Ptr<LoraRadioEnergyModel> loraRadioEnergyModel)
+{
+    m_loraRadioEnergyModel = loraRadioEnergyModel;
+}
+
 // protected
 
 void
@@ -137,10 +179,15 @@ EndDeviceLoraPhy::TxFinished(Ptr<const Packet> packet)
     NS_LOG_FUNCTION(this << packet);
     NS_ASSERT_MSG(m_state == State::TX,
                   "Unexpected m_state=" << m_state << " before automatic STANDBY transition");
-    // Automatically switch to STANDBY mode.
-    SwitchToStandBy();
     // Call the trace source
     m_stopSending(packet);
+    m_tracedPacket = nullptr;
+    // Automatically switch to STANDBY mode.
+    if (SwitchToStandBy(); m_state == State::OFF)
+    {
+        NS_LOG_DEBUG("Device turned OFF on transmission end (low-battery)");
+        return;
+    }
     // Forward packet to the upper layer (if the callback was set).
     if (!m_txFinishedCallback.IsNull())
     {
@@ -179,7 +226,11 @@ EndDeviceLoraPhy::RequestRxSingleMode()
 {
     NS_LOG_FUNCTION(this);
     // rx single mode: switch to RX_ENABLED + start HW timer
-    SwitchToRxEnabled();
+    if (SwitchToRxEnabled(); m_state == State::OFF)
+    {
+        NS_LOG_DEBUG("Unable to start reception attempt, device turned OFF (low-battery)");
+        return;
+    }
     auto tSym = GetTSym(m_regs.spreadingFactor, m_regs.bandwidthHz);
     m_rxTimeoutEvent =
         Simulator::Schedule(m_regs.symbNumTimeout * tSym, &EndDeviceLoraPhy::RxTimeout, this);
@@ -211,7 +262,12 @@ EndDeviceLoraPhy::RxTimeout()
     NS_LOG_FUNCTION(this);
     NS_ASSERT_MSG(m_state == State::RX_ENABLED,
                   "Unexpected m_state=" << m_state << " before automatic STANDBY transition");
-    SwitchToStandBy();
+    // Automatically switch to STANDBY mode.
+    if (SwitchToStandBy(); m_state == State::OFF)
+    {
+        NS_LOG_DEBUG("Device turned OFF on reception timeout (low-battery)");
+        return;
+    }
     // Notify the upper layer (in reality this is an hardware interrupt)
     if (!m_rxTimeoutCallback.IsNull())
     {
@@ -269,6 +325,15 @@ EndDeviceLoraPhy::SwitchToRxActive()
     NotifyListeners(&EndDeviceLoraPhyListener::NotifyRxActive);
 }
 
+void
+EndDeviceLoraPhy::SwitchToOff()
+{
+    NS_LOG_FUNCTION(this);
+    NS_ASSERT_MSG(m_state != State::OFF, "PHY device already OFF");
+    m_state = State::OFF;
+    NotifyListeners(&EndDeviceLoraPhyListener::NotifyOff);
+}
+
 // external
 
 std::ostream&
@@ -286,6 +351,8 @@ operator<<(std::ostream& os, const EndDeviceLoraPhy::State& state)
         return (os << "RX_ENABLED");
     case EndDeviceLoraPhy::State::RX_ACTIVE:
         return (os << "RX_ACTIVE");
+    case EndDeviceLoraPhy::State::OFF:
+        return (os << "OFF");
     default:
         NS_FATAL_ERROR("Invalid LoRa device PHY state");
     }

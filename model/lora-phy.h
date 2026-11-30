@@ -148,6 +148,16 @@ class LoraPhy : public Object
     static Time GetTimeOnAir(uint32_t phyPayloadLen, const LoraTxParameters& txParams);
 
     /**
+     * Compute the maximum payload size in bytes that can be sent in a time window based on
+     * modulation parameters. This implements the inverted formula of GetTimeOnAir
+     *
+     * @param txTime The transmission window duration.
+     * @param txParams The set of parameters that will be used for transmission.
+     * @return The maximum payload that can be sent.
+     */
+    uint32_t GetMaxPayloadLen(Time txTime, const LoraTxParameters& txParams);
+
+    /**
      *  Register this type.
      *  @return The object TypeId.
      */
@@ -348,6 +358,11 @@ class LoraPhy : public Object
      * of interference.
      */
     TracedCallback<Ptr<const Packet>, uint32_t> m_interferedPacket;
+
+    /**
+     * The trace source fired when a packet is received with a CRC error.
+     */
+    TracedCallback<Ptr<const Packet>, uint32_t> m_malformedPacket;
 
   private:
     /**
