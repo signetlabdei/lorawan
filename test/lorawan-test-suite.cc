@@ -3399,10 +3399,10 @@ EnergyDepletionTest::OnEndDeviceStateChange(State old, State curr)
                           "Too many state transitions");
     NS_TEST_EXPECT_MSG_EQ(old,
                           m_expectedStates.at(m_currentDeviceStateIndex),
-                          "Unexpected previous state after transistion");
+                          "Unexpected previous state after transition");
     NS_TEST_EXPECT_MSG_EQ(curr,
                           m_expectedStates.at(m_currentDeviceStateIndex + 1),
-                          "Unexpected current state after transistion");
+                          "Unexpected current state after transition");
     m_currentDeviceStateIndex++;
 }
 
