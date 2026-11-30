@@ -74,10 +74,10 @@ SimpleEndDeviceLoraPhy::Send(Ptr<Packet> packet,
     m_regs.frequencyHz = frequencyHz;
     m_regs.txPowerDbm = txPowerDbm;
 
-    // Tag the packet with information about its Spreading Factor
+    // Tag the packet with information about Tx
     LoraTag tag;
-    packet->RemovePacketTag(tag);
-    tag.SetSpreadingFactor(m_regs.spreadingFactor);
+    tag.SetFrequency(frequencyHz);
+    tag.SetSpreadingFactor(txParams.spreadingFactor);
     packet->AddPacketTag(tag);
 
     // Switch to the TX state
@@ -196,15 +196,24 @@ SimpleEndDeviceLoraPhy::EndReceive(Ptr<Packet> packet, Ptr<LoraInterferenceHelpe
     // Fire the trace source
     m_phyRxEndTrace(packet);
 
-    // Call the LoraInterferenceHelper to determine whether there was destructive
-    // interference on this event.
-    if (m_interference.IsDestroyedByInterference(event))
+    // Set the receive power of this packet in the LoraTag: this information can
+    // be useful for upper layers trying to control link quality.
+    LoraTag tag;
+    packet->RemovePacketTag(tag);
+    tag.SetReceivePower(event->GetRxPowerDbm());
+    packet->AddPacketTag(tag);
+
+    // Evaluate whether there was destructive interference.
+    if (auto sf = m_interference.IsDestroyedByInterference(event); sf)
     {
-        NS_LOG_INFO("Packet destroyed by interference");
-        // Fire the trace source if packet was destroyed
+        NS_LOG_DEBUG("CRC error: Packet corrupted by interference from SF" << unsigned(sf));
+        // Update the packet's LoraTag with interference metadata
+        packet->RemovePacketTag(tag);
+        tag.SetDestroyedBy(sf);
+        packet->AddPacketTag(tag);
+        // Fire the trace source
         m_interferedPacket(packet, (m_device) ? m_device->GetNode()->GetId() : 0);
-        // If there is one, perform the callback to inform the upper layer of the
-        // lost packet
+        // If there is one, perform the callback to inform the upper layer
         if (!m_rxFailedCallback.IsNull())
         {
             m_rxFailedCallback(packet);
@@ -212,16 +221,10 @@ SimpleEndDeviceLoraPhy::EndReceive(Ptr<Packet> packet, Ptr<LoraInterferenceHelpe
         return;
     }
 
-    NS_LOG_INFO("Packet received correctly");
+    NS_LOG_INFO("Packet received correctly with SF" << unsigned(event->GetSpreadingFactor()));
+    // Fire the trace source
     m_successfullyReceivedPacket(packet, (m_device) ? m_device->GetNode()->GetId() : 0);
-
-    LoraTag tag;
-    packet->RemovePacketTag(tag);
-    tag.SetReceivePower(event->GetRxPowerDbm());
-    tag.SetFrequency(event->GetFrequency());
-    packet->AddPacketTag(tag);
-
-    // If there is one, perform the callback to inform the upper layer
+    // Forward the packet to the upper layer
     if (!m_rxOkCallback.IsNull())
     {
         m_rxOkCallback(packet);

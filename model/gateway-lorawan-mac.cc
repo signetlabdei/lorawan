@@ -51,14 +51,13 @@ GatewayLorawanMac::Send(Ptr<Packet> packet)
 
     // Get data rate to send this packet with
     LoraTag tag;
-    packet->RemovePacketTag(tag);
+    packet->PeekPacketTag(tag);
     uint8_t dataRate = tag.GetDataRate();
     uint32_t frequencyHz = tag.GetFrequency();
     NS_LOG_DEBUG("DR: " << unsigned(dataRate));
     NS_LOG_DEBUG("SF: " << unsigned(GetSfFromDataRate(dataRate)));
     NS_LOG_DEBUG("BW: " << GetBandwidthFromDataRate(dataRate));
     NS_LOG_DEBUG("Freq: " << frequencyHz << " Hz");
-    packet->AddPacketTag(tag);
 
     // Make sure we can transmit this packet
     if (GetWaitTime(frequencyHz).IsStrictlyPositive())

@@ -71,6 +71,13 @@ SimpleGatewayLoraPhy::Send(Ptr<Packet> packet,
         }
     }
 
+    // Tag the packet with information about Tx
+    LoraTag tag;
+    packet->RemovePacketTag(tag);
+    tag.SetFrequency(frequencyHz);
+    tag.SetSpreadingFactor(txParams.spreadingFactor);
+    packet->AddPacketTag(tag);
+
     // Switch to TX state
     m_isTransmitting = true;
     // Fire the trace source
@@ -188,35 +195,37 @@ SimpleGatewayLoraPhy::EndReceive(Ptr<Packet> packet, Ptr<LoraInterferenceHelper:
     // Call the trace source
     m_phyRxEndTrace(packet);
 
-    // Call the LoraInterferenceHelper to determine whether there was destructive interference.
-    if (auto sf = m_interference.IsDestroyedByInterference(event); sf != 0)
+    // Set the receive power of this packet in the LoraTag: this information can
+    // be useful for upper layers trying to control link quality.
+    LoraTag tag;
+    packet->RemovePacketTag(tag);
+    tag.SetReceivePower(event->GetRxPowerDbm());
+    packet->AddPacketTag(tag);
+
+    // Evaluate whether there was destructive interference.
+    if (auto sf = m_interference.IsDestroyedByInterference(event); sf)
     {
-        NS_LOG_DEBUG("packetDestroyed by " << unsigned(sf));
-        // Update the packet's LoraTag
-        LoraTag tag;
+        NS_LOG_DEBUG("CRC error: Packet corrupted by interference from SF" << unsigned(sf));
+        // Update the packet's LoraTag with interference metadata
         packet->RemovePacketTag(tag);
         tag.SetDestroyedBy(sf);
         packet->AddPacketTag(tag);
         // Fire the trace source
         m_interferedPacket(packet, (m_device) ? m_device->GetNode()->GetId() : 0);
+        // If there is one, perform the callback to inform the upper layer
+        if (!m_rxFailedCallback.IsNull())
+        {
+            m_rxFailedCallback(packet);
+        }
         return;
     }
 
-    NS_LOG_INFO("Packet with SF " << unsigned(event->GetSpreadingFactor())
-                                  << " received correctly");
+    NS_LOG_INFO("Packet received correctly with SF" << unsigned(event->GetSpreadingFactor()));
     // Fire the trace source
     m_successfullyReceivedPacket(packet, (m_device) ? m_device->GetNode()->GetId() : 0);
-
     // Forward the packet to the upper layer
     if (!m_rxOkCallback.IsNull())
     {
-        // Set the receive power and frequency of this packet in the LoraTag: this information can
-        // be useful for upper layers trying to control link quality.
-        LoraTag tag;
-        packet->RemovePacketTag(tag);
-        tag.SetReceivePower(event->GetRxPowerDbm());
-        tag.SetFrequency(event->GetFrequency());
-        packet->AddPacketTag(tag);
         m_rxOkCallback(packet);
     }
 }
