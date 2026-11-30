@@ -3236,7 +3236,7 @@ RetransmissionTest::DoRun()
  */
 class EnergyDepletionTest : public TestCase
 {
-    using State = EndDeviceLoraPhy::State;
+    using State = EndDeviceLoraPhy::State; //!< PHY state
 
   public:
     EnergyDepletionTest();           //!< Default constructor
@@ -3258,7 +3258,7 @@ class EnergyDepletionTest : public TestCase
      * @param prev old PHY state
      * @param curr new PHY state
      */
-    void OnEndDeviceStateChange(State old, State curr);
+    void OnEndDeviceStateChange(State prev, State curr);
 
     /**
      * Callback for tracing a device PHY's energy model energy consumption
