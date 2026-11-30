@@ -99,9 +99,8 @@ EndDeviceLoraPhy::IsOnFrequency(uint32_t frequencyHz) const
 }
 
 EndDeviceLoraPhy::State
-EndDeviceLoraPhy::GetState()
+EndDeviceLoraPhy::GetState() const
 {
-    NS_LOG_FUNCTION(this);
     return m_state;
 }
 
@@ -152,7 +151,8 @@ void
 EndDeviceLoraPhy::TxFinished(Ptr<const Packet> packet)
 {
     NS_LOG_FUNCTION(this << packet);
-    NS_ASSERT_MSG(m_state == State::TX, "Improper switch to STANDBY from m_state=" << m_state);
+    NS_ASSERT_MSG(m_state == State::TX,
+                  "Unexpected m_state=" << m_state << " before automatic STANDBY transition");
     // Automatically switch to STANDBY mode.
     SwitchToStandBy();
     // Call the trace source
@@ -215,7 +215,7 @@ EndDeviceLoraPhy::DoEndReceive()
 {
     NS_LOG_FUNCTION(this);
     NS_ASSERT_MSG(m_state == State::RX_ACTIVE,
-                  "Improper switch to STANDBY from m_state=" << m_state);
+                  "Unexpected m_state=" << m_state << " before automatic STANDBY transition");
     SwitchToStandBy();
 }
 
@@ -224,6 +224,9 @@ EndDeviceLoraPhy::DoEndReceive()
 void
 EndDeviceLoraPhy::RxTimeout()
 {
+    NS_LOG_FUNCTION(this);
+    NS_ASSERT_MSG(m_state == State::RX_ENABLED,
+                  "Unexpected m_state=" << m_state << " before automatic STANDBY transition");
     SwitchToStandBy();
     // Notify the upper layer (in reality this is an hardware interrupt)
     if (!m_rxTimeoutCallback.IsNull())

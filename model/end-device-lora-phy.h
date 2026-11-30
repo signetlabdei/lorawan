@@ -231,7 +231,7 @@ class EndDeviceLoraPhy : public LoraPhy
      *
      * @return The internal state.
      */
-    State GetState();
+    State GetState() const;
 
     /**
      * Set this PHY LoRa chip to sleep from standby after a transmission / reception.
