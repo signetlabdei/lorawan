@@ -136,6 +136,9 @@ ClassAEndDeviceLorawanMac::SendToPhy(Ptr<Packet> packetToSend)
     Time duration = LoraPhy::GetTimeOnAir(packetToSend->GetSize(), params);
     // Register the tx duration into the LogicalLoraChannelHelper
     m_channelHelper->AddEvent(duration, txChannel);
+    // Store tx duration and current time for aggregated duty-cycle computation
+    m_lastTxDuration = duration;
+    m_lastTxStartTime = Now();
 
     /////////////////////////////////////////
     // Store dynamic RX1 window parameters //
