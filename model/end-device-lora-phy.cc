@@ -155,6 +155,8 @@ EndDeviceLoraPhy::TxFinished(Ptr<const Packet> packet)
     NS_ASSERT_MSG(m_state == State::TX, "Improper switch to STANDBY from m_state=" << m_state);
     // Automatically switch to STANDBY mode.
     SwitchToStandBy();
+    // Call the trace source
+    m_stopSending(packet);
     // Forward packet to the upper layer (if the callback was set).
     if (!m_txFinishedCallback.IsNull())
     {

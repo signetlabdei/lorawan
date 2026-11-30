@@ -166,6 +166,11 @@ LoraPhy::GetTypeId()
                             "has begun the sending process for a packet",
                             MakeTraceSourceAccessor(&LoraPhy::m_startSending),
                             "ns3::Packet::TracedCallback")
+            .AddTraceSource("StopSending",
+                            "Trace source indicating the PHY layer"
+                            "has terminated the sending process for a packet",
+                            MakeTraceSourceAccessor(&LoraPhy::m_stopSending),
+                            "ns3::Packet::TracedCallback")
             .AddTraceSource("PhyRxBegin",
                             "Trace source indicating a packet "
                             "is now being received from the channel medium "

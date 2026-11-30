@@ -312,9 +312,14 @@ class LoraPhy : public Object
     // Trace sources
 
     /**
-     * The trace source fired when a packet is sent.
+     * The trace source fired when a packet transmission starts.
      */
     TracedCallback<Ptr<const Packet>, uint32_t> m_startSending;
+
+    /**
+     * The trace source fired when a packet transmission concludes.
+     */
+    TracedCallback<Ptr<const Packet>> m_stopSending;
 
     /**
      * The trace source fired when a packet begins the reception process from the
