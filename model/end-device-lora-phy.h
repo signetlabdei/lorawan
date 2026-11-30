@@ -89,7 +89,7 @@ class EndDeviceLoraPhyListener
  *
  * - Send(): TX mode
  * - ReceiveSingle(): RXSINGLE mode
- * - Sleep(): SLEEP mode
+ * - SetSleepMode(): SLEEP mode
  *
  * @todo Implementation of the RXCONTINUOUS mode
  * @todo Implementation of the CAD mode
@@ -236,7 +236,7 @@ class EndDeviceLoraPhy : public LoraPhy
     /**
      * Set this PHY LoRa chip to sleep from standby after a transmission / reception.
      */
-    void Sleep();
+    void SetSleepMode();
 
     /**
      * This function starts a reception attempt that will time-out if no transmission preamble is
