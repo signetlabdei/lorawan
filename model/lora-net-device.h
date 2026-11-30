@@ -131,6 +131,8 @@ class LoraNetDevice : public NetDevice
     bool SupportsSendFrom() const override;
 
   protected:
+    void DoInitialize() override;
+
     /**
      * Receive a packet from the lower layer and pass the
      * packet up the stack.

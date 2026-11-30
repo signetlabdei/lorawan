@@ -8,8 +8,8 @@
 
 #include "lora-net-device.h"
 
+#include "end-device-lora-phy.h"
 #include "lora-channel.h"
-#include "lora-phy.h"
 #include "lorawan-mac.h"
 
 #include "ns3/log.h"
@@ -123,6 +123,18 @@ LoraNetDevice::Receive(Ptr<Packet> packet)
     // Fill protocol and address with empty stuff
     NS_LOG_DEBUG("Calling receiveCallback");
     m_receiveCallback(this, packet, 0, Address());
+}
+
+void
+LoraNetDevice::DoInitialize()
+{
+    NS_LOG_FUNCTION_NOARGS();
+    // Init phy of end devices in SLEEP state
+    if (auto phy = DynamicCast<EndDeviceLoraPhy>(m_phy); phy)
+    {
+        phy->Sleep();
+    }
+    NetDevice::DoInitialize();
 }
 
 /******************************************
