@@ -292,6 +292,8 @@ class EndDeviceLoraPhy : public LoraPhy
      * @note Currently, only frequencyHz, bandwidthHz, iqPolarity, spreadingFactor, symbNumTimeout
      * and txPowerDbm play a stateful role during device operation. The rest is implemented for
      * future expansions.
+     *
+     * Defaults from SX1272/73 datasheet (Rev. 4, Jan. 2019)
      */
     struct EndDeviceLoraRegisters
     {
@@ -304,13 +306,13 @@ class EndDeviceLoraPhy : public LoraPhy
         uint16_t preambleLenSymb = 8; //!< Number of symbols in the packet preamble
         uint8_t payloadLenBytes = 1;  //!< Number of Bytes the packet payload
         bool implicitHeader = false;  //!< Whether to use implicit header mode
-        bool crcEnabled = true;       //!< Whether Cyclic Redundancy Check (CRC) is enabled
+        bool crcEnabled = false;      //!< Whether Cyclic Redundancy Check (CRC) is enabled
         IQPolarity iqPolarity = IQPolarity::UP; //!< Whether to process an uplink or downlink signal
         // Base parameters
-        uint32_t frequencyHz = 868'100'000; //!< The transmission central frequency [Hz]
-        int8_t txPowerDbm = 14;     //!< The output power [dBm] to use for packet transmission
-        uint8_t syncWord = 0x34;    //!< The LoRa sync. word (0x34 is reserved for LoRaWAN)
-        uint8_t symbNumTimeout = 8; //!< The reception timeout duration in number of symbols
+        uint32_t frequencyHz = 951'000'000; //!< The transmission central frequency [Hz]
+        int8_t txPowerDbm = 14;       //!< The output power [dBm] to use for packet transmission
+        uint8_t syncWord = 0xF5;      //!< The LoRa sync. word (0x34 is reserved for LoRaWAN)
+        uint8_t symbNumTimeout = 100; //!< The reception timeout duration in number of symbols
     };
 
     // Implementation of LoraPhy's pure virtual function

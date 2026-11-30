@@ -52,24 +52,8 @@ EndDeviceLoraPhy::GetTypeId()
     return tid;
 }
 
-// Defaults from SX1272/73 datasheet (Rev. 4, Jan. 2019)
 EndDeviceLoraPhy::EndDeviceLoraPhy()
-    : m_regs{
-          .spreadingFactor = 7,
-          .bandwidthHz = 125000,
-          .codingRate = CodingRate::CR_4_5,
-          .lowDataRateOptimize = false,
-          .preambleLenSymb = 8,
-          .payloadLenBytes = 1,
-          .implicitHeader = false,
-          .crcEnabled = false,
-          .iqPolarity = IQPolarity::UP,
-          .frequencyHz = 915'000'000,
-          .txPowerDbm = 14,
-          .syncWord = 0xF5,
-          .symbNumTimeout = 100,
-      },
-      m_state(State::STANDBY)
+    : m_state(State::STANDBY) // Default from SX1272/73 datasheet (Rev. 4, Jan. 2019)
 {
     NS_LOG_FUNCTION(this);
 }
