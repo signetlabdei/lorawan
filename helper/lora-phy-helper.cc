@@ -76,11 +76,6 @@ LoraPhyHelper::Install(Ptr<Node> node, Ptr<NetDevice> device) const
         m_channel->Add(phy);
 
         // For now, assume that the PHY will listen to the default EU channels
-        // with this ReceivePath configuration:
-        // 3 ReceivePaths on 868.1 MHz
-        // 3 ReceivePaths on 868.3 MHz
-        // 2 ReceivePaths on 868.5 MHz
-
         // We expect that MacHelper instances will overwrite this setting if the
         // device will operate in a different region
         std::vector<uint32_t> frequenciesHz;
