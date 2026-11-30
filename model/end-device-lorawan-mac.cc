@@ -581,6 +581,8 @@ EndDeviceLorawanMac::DoSend(Ptr<Packet> packet)
         NS_LOG_DEBUG("Retransmitting an old packet.");
         // Remove any tag
         packet->RemoveAllPacketTags();
+        // Remove simulated MIC
+        packet->RemoveAtEnd(4);
         // Remove obsolete headers
         LorawanMacHeader macHdr;
         packet->RemoveHeader(macHdr);
@@ -610,7 +612,8 @@ EndDeviceLorawanMac::DoSend(Ptr<Packet> packet)
     packet->AddHeader(macHdr);
     NS_LOG_INFO("Added MAC header of size " << macHdr.GetSerializedSize() << " bytes.");
 
-    /// TODO: Add MIC
+    // Simulate MIC presence
+    packet->AddPaddingAtEnd(4);
 
     // Send packet
     SendToPhy(packet);

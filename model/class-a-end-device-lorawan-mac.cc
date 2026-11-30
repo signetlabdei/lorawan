@@ -349,6 +349,9 @@ ClassAEndDeviceLorawanMac::Receive(Ptr<const Packet> packet)
     // Work on a copy of the packet
     Ptr<Packet> packetCopy = packet->Copy();
 
+    // Remove simulated MIC (currently we do not check it)
+    packetCopy->RemoveAtEnd(4);
+
     // Remove the Mac Header to get some information
     LorawanMacHeader mHdr;
     packetCopy->RemoveHeader(mHdr);
