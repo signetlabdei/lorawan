@@ -2658,6 +2658,8 @@ AdrBackoffTest::DoRun()
  */
 class RetransmissionTest : public TestCase
 {
+    using State = EndDeviceLoraPhy::State; //!< PHY state
+
   public:
     RetransmissionTest();           //!< Default constructor
     ~RetransmissionTest() override; //!< Destructor
@@ -2672,19 +2674,41 @@ class RetransmissionTest : public TestCase
     void SendUplink(LoraFrameHeader& fhdr);
 
     /**
-     * Create and schedule the PHY reception of a downlink transmission configured for the LoRaWAN
-     * MAC first reception window. This is used to test stopping the retransmission process.
+     * Create a downlink transmission configured for the LoRaWAN MAC first reception window, and
+     * arrange for the PHY to receive it as soon as the first reception window following the
+     * given uplink transmission opens. This is used to test stopping the retransmission process.
      *
-     * @note This does not call Simulator::Run(), enabling preemptive scheduling, but must be
-     * manually timed to happen during the first reception window
+     * @note This does not call Simulator::Run(), enabling preemptive scheduling. The reception
+     * is triggered by the PHY state trace rather than at a fixed simulation time, because the
+     * retransmission backoff is random.
      *
      * It constrains the device to a single uplink channel to force-out the first reception window
      * frequency. The downlink spreading factor is taken from the current MAC configuration.
      *
-     * @param after Delay to schedule the packet after (must target the first reception window)
+     * @param afterTx Index (starting from 1) of the uplink transmission whose first reception
+     * window receives the downlink
      * @param ack Whether to set the ACK flag in the frame header
      */
-    void ScheduleRx1Downlink(Time after, bool ack = false);
+    void ScheduleRx1Downlink(uint8_t afterTx, bool ack = false);
+
+    /**
+     * Arrange for a new empty packet to be sent through the MAC layer at a given delay after
+     * the start of the given uplink transmission. This is used to test interrupting the
+     * retransmission process.
+     *
+     * @param afterTx Index (starting from 1) of the uplink transmission to schedule relative to
+     * @param delay Delay from the start of that uplink transmission
+     */
+    void ScheduleNewSend(uint8_t afterTx, Time delay);
+
+    /**
+     * Callback for tracing changes in the LoRa PHY state, used to deliver the downlink
+     * set up by ScheduleRx1Downlink() when the first reception window opens.
+     *
+     * @param prev old PHY state
+     * @param curr new PHY state
+     */
+    void PhyStateChange(State prev, State curr);
 
     /**
      * Callback for tracing MAC layer SentNewPacket.
@@ -2742,6 +2766,14 @@ class RetransmissionTest : public TestCase
 
     uint8_t m_numTransmissions = 0;   //!< Number of confirmed packet transmissions
     bool m_successfullyAcked = false; //!< Acknowledgement of confirmed packet
+
+    Ptr<Packet> m_dlPacket;     //!< Downlink packet to receive in RX1, if any
+    uint32_t m_dlFrequency = 0; //!< Frequency of the downlink packet in Hz
+    uint8_t m_dlAfterTx = 0;    //!< Uplink transmission index after which to receive downlink
+    bool m_dlArmed = false;     //!< Whether the downlink is to be received in the next RX window
+
+    uint8_t m_sendAfterTx = 0; //!< Uplink transmission index after which to send a new packet
+    Time m_sendDelay;          //!< Delay of the new packet send from the uplink start
 };
 
 RetransmissionTest::RetransmissionTest()
@@ -2772,34 +2804,50 @@ RetransmissionTest::SendUplink(LoraFrameHeader& fhdr)
 }
 
 void
-RetransmissionTest::ScheduleRx1Downlink(Time after, bool ack)
+RetransmissionTest::ScheduleRx1Downlink(uint8_t afterTx, bool ack)
 {
-    Ptr<Packet> pkt;
     LoraFrameHeader fhdr;
     LorawanMacHeader mhdr;
     // Prepare DL packet
-    pkt = Create<Packet>(0);
+    m_dlPacket = Create<Packet>(0);
     fhdr.SetAsDownlink();
     fhdr.SetAck(ack);
-    pkt->AddHeader(fhdr);
+    m_dlPacket->AddHeader(fhdr);
     mhdr.SetFType(LorawanMacHeader::UNCONFIRMED_DATA_DOWN);
-    pkt->AddHeader(mhdr);
-    pkt->AddAtEnd(Create<Packet>(4)); // MIC
+    m_dlPacket->AddHeader(mhdr);
+    m_dlPacket->AddAtEnd(Create<Packet>(4)); // MIC
     // Force the next RX1 window channel frequency
     auto chVec = m_mac->GetLogicalLoraChannelHelper()->GetRawChannelArray();
     chVec.at(1)->DisableForUplink();
     chVec.at(2)->DisableForUplink();
-    // Schedule MAC layer reception through PHY
-    auto phy = DynamicCast<SimpleEndDeviceLoraPhy>(m_mac->GetPhy());
-    Simulator::Schedule(after,
-                        &SimpleEndDeviceLoraPhy::StartReceive,
-                        phy,
-                        pkt,
-                        chVec.at(0)->GetFrequency(),
-                        IQPolarity::DOWN,
-                        m_mac->GetSfFromDataRate(m_mac->GetDataRate()),
-                        -100,
-                        MilliSeconds(10));
+    m_dlFrequency = chVec.at(0)->GetFrequency();
+    m_dlAfterTx = afterTx;
+}
+
+void
+RetransmissionTest::ScheduleNewSend(uint8_t afterTx, Time delay)
+{
+    m_sendAfterTx = afterTx;
+    m_sendDelay = delay;
+}
+
+void
+RetransmissionTest::PhyStateChange(State prev, State curr)
+{
+    // The first RX_ENABLED state after the target uplink is the opening of RX1
+    if (m_dlArmed && curr == State::RX_ENABLED)
+    {
+        m_dlArmed = false;
+        auto phy = DynamicCast<SimpleEndDeviceLoraPhy>(m_mac->GetPhy());
+        Simulator::ScheduleNow(&SimpleEndDeviceLoraPhy::StartReceive,
+                               phy,
+                               m_dlPacket,
+                               m_dlFrequency,
+                               IQPolarity::DOWN,
+                               m_mac->GetSfFromDataRate(m_mac->GetDataRate()),
+                               -100,
+                               MilliSeconds(10));
+    }
 }
 
 void
@@ -2826,6 +2874,17 @@ void
 RetransmissionTest::PhyStartSending(Ptr<const Packet> packet, uint32_t node)
 {
     m_phyStartSendingCalls++;
+    if (m_dlPacket && m_phyStartSendingCalls == m_dlAfterTx)
+    {
+        m_dlArmed = true;
+    }
+    if (m_phyStartSendingCalls == m_sendAfterTx)
+    {
+        Simulator::Schedule(m_sendDelay,
+                            &ClassAEndDeviceLorawanMac::Send,
+                            m_mac,
+                            Create<Packet>(0));
+    }
 }
 
 void
@@ -2843,6 +2902,12 @@ RetransmissionTest::Reset()
     m_phyReceivedPacketCalls = 0;
     m_numTransmissions = 0;
     m_successfullyAcked = false;
+    m_dlPacket = nullptr;
+    m_dlFrequency = 0;
+    m_dlAfterTx = 0;
+    m_dlArmed = false;
+    m_sendAfterTx = 0;
+    m_sendDelay = Time();
     Simulator::Destroy();
     // Reset MAC state
     LorawanMacHelper macHelper;
@@ -2863,6 +2928,8 @@ RetransmissionTest::Reset()
                                     MakeCallback(&RetransmissionTest::PhyStartSending, this));
     phy->TraceConnectWithoutContext("ReceivedPacket",
                                     MakeCallback(&RetransmissionTest::PhyReceivedPacket, this));
+    phy->TraceConnectWithoutContext("EndDeviceState",
+                                    MakeCallback(&RetransmissionTest::PhyStateChange, this));
     m_mac->SetPhy(phy);
 }
 
@@ -2953,10 +3020,7 @@ RetransmissionTest::DoRun()
         uint8_t nbTrans = 9;
         m_mac->SetMaxNumberOfTransmissions(nbTrans);
         m_mac->SetFType(LorawanMacHeader::UNCONFIRMED_DATA_UP);
-        Simulator::Schedule(Seconds(2.5),
-                            &ClassAEndDeviceLorawanMac::Send,
-                            m_mac,
-                            Create<Packet>(0));
+        ScheduleNewSend(1, Seconds(2.5)); // after RX2 closes, before reTx
         LoraFrameHeader fhdr;
         SendUplink(fhdr);
         NS_TEST_EXPECT_MSG_EQ(fhdr.GetFCnt(), 0, "Unexpected FCnt value in uplink FHDR");
@@ -2983,7 +3047,7 @@ RetransmissionTest::DoRun()
         uint8_t nbTrans = 8;
         m_mac->SetMaxNumberOfTransmissions(nbTrans);
         m_mac->SetFType(LorawanMacHeader::UNCONFIRMED_DATA_UP);
-        Simulator::Schedule(Seconds(7), &ClassAEndDeviceLorawanMac::Send, m_mac, Create<Packet>(0));
+        ScheduleNewSend(2, MilliSeconds(500)); // while waiting for RX1
         LoraFrameHeader fhdr;
         SendUplink(fhdr);
         NS_TEST_EXPECT_MSG_EQ(fhdr.GetFCnt(), 0, "Unexpected FCnt value in uplink FHDR");
@@ -3010,7 +3074,7 @@ RetransmissionTest::DoRun()
         uint8_t nbTrans = 3;
         m_mac->SetMaxNumberOfTransmissions(nbTrans);
         m_mac->SetFType(LorawanMacHeader::UNCONFIRMED_DATA_UP);
-        ScheduleRx1Downlink(MilliSeconds(50) + Seconds(1));
+        ScheduleRx1Downlink(1);
         LoraFrameHeader fhdr;
         SendUplink(fhdr);
         NS_TEST_EXPECT_MSG_EQ(fhdr.GetFCnt(), 0, "Unexpected FCnt value in uplink FHDR");
@@ -3037,7 +3101,7 @@ RetransmissionTest::DoRun()
         uint8_t nbTrans = 13;
         m_mac->SetMaxNumberOfTransmissions(nbTrans);
         m_mac->SetFType(LorawanMacHeader::UNCONFIRMED_DATA_UP);
-        ScheduleRx1Downlink(Seconds(29.32));
+        ScheduleRx1Downlink(7);
         LoraFrameHeader fhdr;
         SendUplink(fhdr);
         NS_TEST_EXPECT_MSG_EQ(fhdr.GetFCnt(), 0, "Unexpected FCnt value in uplink FHDR");
@@ -3096,10 +3160,7 @@ RetransmissionTest::DoRun()
         uint8_t nbTrans = 6;
         m_mac->SetMaxNumberOfTransmissions(nbTrans);
         m_mac->SetFType(LorawanMacHeader::CONFIRMED_DATA_UP);
-        Simulator::Schedule(Seconds(8.5),
-                            &ClassAEndDeviceLorawanMac::Send,
-                            m_mac,
-                            Create<Packet>(0));
+        ScheduleNewSend(2, Seconds(2.5)); // after RX2 closes, before reTx
         LoraFrameHeader fhdr;
         SendUplink(fhdr);
         NS_TEST_EXPECT_MSG_EQ(fhdr.GetFCnt(), 0, "Unexpected FCnt value in uplink FHDR");
@@ -3132,10 +3193,7 @@ RetransmissionTest::DoRun()
         uint8_t nbTrans = 9;
         m_mac->SetMaxNumberOfTransmissions(nbTrans);
         m_mac->SetFType(LorawanMacHeader::CONFIRMED_DATA_UP);
-        Simulator::Schedule(Seconds(10),
-                            &ClassAEndDeviceLorawanMac::Send,
-                            m_mac,
-                            Create<Packet>(0));
+        ScheduleNewSend(3, MilliSeconds(500)); // while waiting for RX1
         LoraFrameHeader fhdr;
         SendUplink(fhdr);
         NS_TEST_EXPECT_MSG_EQ(fhdr.GetFCnt(), 0, "Unexpected FCnt value in uplink FHDR");
@@ -3168,7 +3226,7 @@ RetransmissionTest::DoRun()
         uint8_t nbTrans = 10;
         m_mac->SetMaxNumberOfTransmissions(nbTrans);
         m_mac->SetFType(LorawanMacHeader::CONFIRMED_DATA_UP);
-        ScheduleRx1Downlink(Seconds(34.1));
+        ScheduleRx1Downlink(8);
         LoraFrameHeader fhdr;
         SendUplink(fhdr);
         NS_TEST_EXPECT_MSG_EQ(fhdr.GetFCnt(), 0, "Unexpected FCnt value in uplink FHDR");
@@ -3201,7 +3259,7 @@ RetransmissionTest::DoRun()
         uint8_t nbTrans = 14;
         m_mac->SetMaxNumberOfTransmissions(nbTrans);
         m_mac->SetFType(LorawanMacHeader::CONFIRMED_DATA_UP);
-        ScheduleRx1Downlink(Seconds(43.749), true);
+        ScheduleRx1Downlink(10, true);
         LoraFrameHeader fhdr;
         SendUplink(fhdr);
         NS_TEST_EXPECT_MSG_EQ(fhdr.GetFCnt(), 0, "Unexpected FCnt value in uplink FHDR");
