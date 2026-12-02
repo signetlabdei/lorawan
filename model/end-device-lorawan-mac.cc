@@ -622,7 +622,7 @@ EndDeviceLorawanMac::DoSend(Ptr<Packet> packet)
     NS_LOG_INFO("Added MAC header of size " << macHdr.GetSerializedSize() << " bytes.");
 
     // Simulate MIC presence
-    packet->AddPaddingAtEnd(4);
+    packet->AddAtEnd(Create<Packet>(4));
 
     // Send packet
     SendToPhy(packet);
