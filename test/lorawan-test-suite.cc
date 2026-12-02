@@ -2055,7 +2055,7 @@ MacCommandTest::RunMacCommand(Ts&&... args)
     pkt->AddHeader(fhdr);
     mhdr.SetFType(LorawanMacHeader::UNCONFIRMED_DATA_DOWN);
     pkt->AddHeader(mhdr);
-    pkt->AddPaddingAtEnd(4); // MIC
+    pkt->AddAtEnd(Create<Packet>(4)); // MIC
     // Trigger MAC layer reception
     DynamicCast<LorawanMac>(m_mac)->Receive(pkt);
     // Trigger MAC layer send
@@ -2521,7 +2521,7 @@ AdrBackoffTest::ScheduleRx1Downlink(Time after)
     pkt->AddHeader(fhdr);
     mhdr.SetFType(LorawanMacHeader::UNCONFIRMED_DATA_DOWN);
     pkt->AddHeader(mhdr);
-    pkt->AddPaddingAtEnd(4); // MIC
+    pkt->AddAtEnd(Create<Packet>(4)); // MIC
     // Force the next RX1 window channel frequency
     auto chVec = m_mac->GetLogicalLoraChannelHelper()->GetRawChannelArray();
     chVec.at(1)->DisableForUplink();
@@ -2784,7 +2784,7 @@ RetransmissionTest::ScheduleRx1Downlink(Time after, bool ack)
     pkt->AddHeader(fhdr);
     mhdr.SetFType(LorawanMacHeader::UNCONFIRMED_DATA_DOWN);
     pkt->AddHeader(mhdr);
-    pkt->AddPaddingAtEnd(4); // MIC
+    pkt->AddAtEnd(Create<Packet>(4)); // MIC
     // Force the next RX1 window channel frequency
     auto chVec = m_mac->GetLogicalLoraChannelHelper()->GetRawChannelArray();
     chVec.at(1)->DisableForUplink();
@@ -3357,7 +3357,7 @@ EnergyDepletionTest::Reset(double energyJ, double batteryTh, Time rxTime)
         LorawanMacHeader mHdr;
         mHdr.SetFType(LorawanMacHeader::UNCONFIRMED_DATA_DOWN);
         rxPkt->AddHeader(mHdr);
-        rxPkt->AddPaddingAtEnd(4); // MIC
+        rxPkt->AddAtEnd(Create<Packet>(4)); // MIC
 
         // Schedule downlink reception
         auto params = LoraTxParameters();
