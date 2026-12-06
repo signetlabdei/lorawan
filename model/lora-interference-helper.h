@@ -130,6 +130,7 @@ class LoraInterferenceHelper
     {
         GOURSAUD,
         ALOHA,
+        CROCE,
     };
 
     LoraInterferenceHelper();          //!< Default constructor
@@ -202,6 +203,7 @@ class LoraInterferenceHelper
 
     static std::vector<std::vector<double>> collisionSnirAloha;    //!< ALOHA collision matrix
     static std::vector<std::vector<double>> collisionSnirGoursaud; //!< GOURSAUD collision matrix
+    static std::vector<std::vector<double>> collisionSnirCroce;    //!< CROCE collision matrix
 
   private:
     /**
