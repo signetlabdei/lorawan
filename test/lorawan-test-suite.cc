@@ -197,6 +197,98 @@ InterferenceTest::DoRun()
 /**
  * @ingroup lorawan
  *
+ * This tests that the CROCE collision matrix is applied by LoraInterferenceHelper
+ */
+class CroceInterferenceTest : public TestCase
+{
+  public:
+    CroceInterferenceTest();           //!< Default constructor
+    ~CroceInterferenceTest() override; //!< Destructor
+
+  private:
+    void DoRun() override;
+};
+
+CroceInterferenceTest::CroceInterferenceTest()
+    : TestCase("Verify that the CROCE collision matrix is applied by LoraInterferenceHelper")
+{
+}
+
+CroceInterferenceTest::~CroceInterferenceTest()
+{
+}
+
+void
+CroceInterferenceTest::DoRun()
+{
+    NS_LOG_DEBUG("CroceInterferenceTest");
+
+    auto previousMatrix = LoraInterferenceHelper::collisionMatrix;
+    LoraInterferenceHelper::collisionMatrix = LoraInterferenceHelper::CROCE;
+    LoraInterferenceHelper interferenceHelper;
+
+    uint32_t frequencyHz = 868100000;
+    Ptr<LoraInterferenceHelper::Event> event;
+
+    // Same SF: the packet needs an SIR of at least 1 dB
+    event = interferenceHelper.Add(Seconds(2), 14, 7, nullptr, frequencyHz);
+    interferenceHelper.Add(Seconds(2), 14 - 1.5, 7, nullptr, frequencyHz);
+    NS_TEST_EXPECT_MSG_EQ(interferenceHelper.IsDestroyedByInterference(event),
+                          0,
+                          "Packet did not survive interference as expected");
+    interferenceHelper.ClearAllEvents();
+
+    event = interferenceHelper.Add(Seconds(2), 14, 7, nullptr, frequencyHz);
+    interferenceHelper.Add(Seconds(2), 14 - 0.5, 7, nullptr, frequencyHz);
+    NS_TEST_EXPECT_MSG_EQ(interferenceHelper.IsDestroyedByInterference(event),
+                          7,
+                          "Packet was not destroyed by interference as expected");
+    interferenceHelper.ClearAllEvents();
+
+    // SF7 packet, SF8 interferer: -8 dB (GOURSAUD would allow -16 dB)
+    event = interferenceHelper.Add(Seconds(2), 14, 7, nullptr, frequencyHz);
+    interferenceHelper.Add(Seconds(2), 14 + 7.5, 8, nullptr, frequencyHz);
+    NS_TEST_EXPECT_MSG_EQ(interferenceHelper.IsDestroyedByInterference(event),
+                          0,
+                          "Packet did not survive interference as expected");
+    interferenceHelper.ClearAllEvents();
+
+    event = interferenceHelper.Add(Seconds(2), 14, 7, nullptr, frequencyHz);
+    interferenceHelper.Add(Seconds(2), 14 + 8.5, 8, nullptr, frequencyHz);
+    NS_TEST_EXPECT_MSG_EQ(interferenceHelper.IsDestroyedByInterference(event),
+                          8,
+                          "Packet was not destroyed by interference as expected");
+    interferenceHelper.ClearAllEvents();
+
+    // The matrix is not symmetric: SF12 packet with SF7 interferer needs -25 dB,
+    // SF7 packet with SF12 interferer needs -9 dB
+    event = interferenceHelper.Add(Seconds(2), 14, 12, nullptr, frequencyHz);
+    interferenceHelper.Add(Seconds(2), 14 + 24.5, 7, nullptr, frequencyHz);
+    NS_TEST_EXPECT_MSG_EQ(interferenceHelper.IsDestroyedByInterference(event),
+                          0,
+                          "Packet did not survive interference as expected");
+    interferenceHelper.ClearAllEvents();
+
+    event = interferenceHelper.Add(Seconds(2), 14, 12, nullptr, frequencyHz);
+    interferenceHelper.Add(Seconds(2), 14 + 25.5, 7, nullptr, frequencyHz);
+    NS_TEST_EXPECT_MSG_EQ(interferenceHelper.IsDestroyedByInterference(event),
+                          7,
+                          "Packet was not destroyed by interference as expected");
+    interferenceHelper.ClearAllEvents();
+
+    event = interferenceHelper.Add(Seconds(2), 14, 7, nullptr, frequencyHz);
+    interferenceHelper.Add(Seconds(2), 14 + 9.5, 12, nullptr, frequencyHz);
+    NS_TEST_EXPECT_MSG_EQ(interferenceHelper.IsDestroyedByInterference(event),
+                          12,
+                          "Packet was not destroyed by interference as expected");
+    interferenceHelper.ClearAllEvents();
+
+    LoraInterferenceHelper::collisionMatrix = previousMatrix;
+}
+
+/**
+ * @ingroup lorawan
+ *
  * It tests LoraDeviceAddress comparison operators overrides and generation of new addresses with
  * LoraDeviceAddressGenerator
  */
@@ -4084,6 +4176,7 @@ LorawanTestSuite::LorawanTestSuite()
     AddTestCase(new AdrBackoffTest, Duration::QUICK);
     AddTestCase(new RetransmissionTest, Duration::QUICK);
     AddTestCase(new EnergyDepletionTest, Duration::QUICK);
+    AddTestCase(new CroceInterferenceTest, Duration::QUICK);
 }
 
 // Do not forget to allocate an instance of this TestSuite

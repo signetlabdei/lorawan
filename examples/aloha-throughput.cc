@@ -70,7 +70,7 @@ main(int argc, char* argv[])
     cmd.AddValue("nDevices", "Number of end devices to include in the simulation", nDevices);
     cmd.AddValue("simulationTime", "Simulation Time (s)", simulationTimeSeconds);
     cmd.AddValue("interferenceMatrix",
-                 "Interference matrix to use [aloha, goursaud]",
+                 "Interference matrix to use [aloha, goursaud, croce]",
                  interferenceMatrix);
     cmd.AddValue("radius", "Radius (m) of the deployment", radiusMeters);
     cmd.Parse(argc, argv);
@@ -90,6 +90,10 @@ main(int argc, char* argv[])
     else if (interferenceMatrix == "goursaud")
     {
         LoraInterferenceHelper::collisionMatrix = LoraInterferenceHelper::GOURSAUD;
+    }
+    else if (interferenceMatrix == "croce")
+    {
+        LoraInterferenceHelper::collisionMatrix = LoraInterferenceHelper::CROCE;
     }
 
     /***********
