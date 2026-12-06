@@ -195,6 +195,23 @@ and forwarded to the MAC layer.
    \scriptstyle{\rm SF12} & -36 &-36    &-36    &-36    &-36    &6\\
    \end{matrix}
 
+Alternatively, the isolation matrix measured with an SX1272 transceiver in
+[croce2018impact]_ can be used by setting ``LoraInterferenceHelper::collisionMatrix``
+to ``LoraInterferenceHelper::CROCE`` before the PHY layers are created. Rows and
+columns have the same meaning as in the table above.
+
+.. math::
+
+   \begin{matrix}
+    & \scriptstyle{\rm SF7 } & \scriptstyle{\rm SF8 }& \scriptstyle{\rm SF9 }& \scriptstyle{\rm SF10} & \scriptstyle{\rm SF11} & \scriptstyle{\rm SF12}\\
+   \scriptstyle{\rm SF7 }& 1    &-8     &-9     &-9     &-9     &-9\\
+   \scriptstyle{\rm SF8 }& -11  &1      &-11    &-12    &-13    &-13\\
+   \scriptstyle{\rm SF9 }& -15  &-13    &1      &-13    &-14    &-15\\
+   \scriptstyle{\rm SF10} & -19 &-18    &-17    &1      &-17    &-18\\
+   \scriptstyle{\rm SF11} & -22 &-22    &-21    &-20    &1      &-20\\
+   \scriptstyle{\rm SF12} & -25 &-25    &-25    &-24    &-23    &1\\
+   \end{matrix}
+
 A full description of the link layer model can also be found in
 [magrin2017performance]_ and in [magrin2017thesis]_.
 
@@ -532,6 +549,10 @@ References
 .. [goursaud2015dedicated] \C. Goursaud, J. M. Gorce, *Dedicated networks for
                            IoT: PHY/MAC state of the art and challenges*, EAI
                            endorsed transactions on Internet of Things, 2015.
+.. [croce2018impact] \D. Croce, M. Gucciardo, S. Mangione, G. Santaromita, and
+                     I. Tinnirello, *Impact of LoRa Imperfect Orthogonality:
+                     Analysis of Link-Level Performance*, IEEE Communications
+                     Letters, vol. 22, no. 4, pp. 796-799, April 2018.
 .. [semtech2015modulation] \Semtech Corporation, *AN1200.22 LoRa Modulation
                            Basics*, May 2015, Online. Available:
                            http://www.semtech.com/images/datasheet/an1200.22.pdf
